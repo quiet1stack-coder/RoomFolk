@@ -6,6 +6,8 @@ import RoomSecurityTest from './RoomSecurityTest'
 import RoomPhotoUpload from './RoomPhotoUpload'
 import PhotoSecurityTest from './PhotoSecurityTest'
 import PhotoDeleteTest from './PhotoDeleteTest'
+import CreateRoomPost from './CreateRoomPost'
+import MyRooms from './MyRooms'
 
 export default function App() {
   const [email, setEmail] = useState('')
@@ -13,6 +15,7 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null)
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
+  const [roomsRefreshKey, setRoomsRefreshKey] = useState(0)
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data, error }) => {
@@ -112,10 +115,17 @@ export default function App() {
           >
             Sign Out
           </button>
+
           <RoomSecurityTest />
           <RoomPhotoUpload />
           <PhotoSecurityTest />
           <PhotoDeleteTest />
+          <CreateRoomPost
+            onRoomCreated={() => {
+              setRoomsRefreshKey((current) => current + 1)
+            }}
+          />
+          <MyRooms refreshKey={roomsRefreshKey} />
         </section>
       ) : (
         <form onSubmit={signUp}>
