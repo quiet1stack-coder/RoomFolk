@@ -500,7 +500,63 @@ export default function ProductTagEditor({
       <h3>Interactive Furniture Tags</h3>
 
       <p>
-        Click furniture in your photograph to add a product tag.
+        <div
+  style={{
+    padding: '20px',
+    marginBottom: '20px',
+    backgroundColor: '#eff6ff',
+    border: '1px solid #bfdbfe',
+    borderRadius: '12px',
+  }}
+>
+  <h3
+    style={{
+      marginTop: 0,
+      marginBottom: '10px',
+      color: '#1e40af',
+      fontSize: '20px',
+    }}
+  >
+    Interactive Furniture Tags
+  </h3>
+
+  <p
+    style={{
+      color: '#334155',
+      marginBottom: '15px',
+      lineHeight: 1.6,
+    }}
+  >
+    Turn your room photograph into an interactive
+    shopping experience.
+  </p>
+
+  <ol
+    style={{
+      paddingLeft: '20px',
+      color: '#475569',
+      lineHeight: 1.8,
+      marginBottom: 0,
+    }}
+  >
+    <li>
+      Click a piece of furniture in your photograph.
+    </li>
+
+    <li>
+      Enter its name, retailer, and shopping link.
+    </li>
+
+    <li>
+      Save the product to create an interactive marker.
+    </li>
+
+    <li>
+      Select a numbered marker to view, edit, move,
+      or delete the product.
+    </li>
+  </ol>
+</div>
       </p>
 
       <div
@@ -540,19 +596,27 @@ export default function ProductTagEditor({
             title={tag.name}
             aria-label={`View product: ${tag.name}`}
             style={{
-              position: 'absolute',
-              left: `${tag.x_pct}%`,
-              top: `${tag.y_pct}%`,
-              transform: 'translate(-50%, -50%)',
-              width: '32px',
-              height: '32px',
-              borderRadius: '50%',
-              border: '2px solid white',
-              backgroundColor: '#2563eb',
-              color: 'white',
-              cursor: 'pointer',
-              fontWeight: 'bold',
-            }}
+  position: 'absolute',
+  left: `${tag.x_pct}%`,
+  top: `${tag.y_pct}%`,
+  transform: 'translate(-50%, -50%)',
+  width: '42px',
+  height: '42px',
+  borderRadius: '50%',
+  border: '3px solid #ffffff',
+  backgroundColor:
+    selectedTag?.id === tag.id ? '#f59e0b' : '#2563eb',
+  color: '#ffffff',
+  cursor: 'pointer',
+  fontWeight: 800,
+  fontSize: '15px',
+  boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  transition: 'background-color 0.2s ease',
+  zIndex: selectedTag?.id === tag.id ? 10 : 2,
+}}
           >
             {index + 1}
           </button>
@@ -596,42 +660,119 @@ export default function ProductTagEditor({
         )}
       </div>
 
-      {selectedTag && (
+            {selectedTag && (
         <div
           style={{
-            marginTop: '15px',
-            padding: '15px',
-            border: '1px solid #ddd',
-            borderRadius: '8px',
+            marginTop: '20px',
+            padding: '24px',
+            backgroundColor: '#ffffff',
+            border: '1px solid #e2e8f0',
+            borderRadius: '16px',
+            boxShadow: '0 8px 24px rgba(0,0,0,0.08)',
+            maxWidth: '100%',
+            boxSizing: 'border-box',
           }}
         >
-          <h4>{selectedTag.name}</h4>
+          <div
+            style={{
+              marginBottom: '20px',
+            }}
+          >
+            <span
+              style={{
+                display: 'inline-block',
+                padding: '6px 12px',
+                backgroundColor: '#eff6ff',
+                color: '#2563eb',
+                borderRadius: '20px',
+                fontSize: '12px',
+                fontWeight: 700,
+                marginBottom: '12px',
+              }}
+            >
+              Tagged Product
+            </span>
 
-          <p>
-            Retailer: {selectedTag.retailer || 'Not specified'}
-          </p>
+            <h4
+              style={{
+                fontSize: '22px',
+                fontWeight: 700,
+                color: '#0f172a',
+                margin: '0 0 12px 0',
+                overflowWrap: 'anywhere',
+              }}
+            >
+              {selectedTag.name}
+            </h4>
+
+            <p
+              style={{
+                fontSize: '14px',
+                color: '#64748b',
+                margin: 0,
+                overflowWrap: 'anywhere',
+              }}
+            >
+              Retailer
+            </p>
+
+            <p
+              style={{
+                fontSize: '16px',
+                fontWeight: 600,
+                color: '#334155',
+                marginTop: '5px',
+                overflowWrap: 'anywhere',
+              }}
+            >
+              {selectedTag.retailer || 'Not specified'}
+            </p>
+          </div>
 
           {selectedTag.product_url && (
-            <p>
-              <a
-                href={selectedTag.product_url}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                View Product
-              </a>
-            </p>
+            <a
+              href={selectedTag.product_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                display: 'block',
+                padding: '14px 18px',
+                backgroundColor: '#16a34a',
+                color: '#ffffff',
+                textDecoration: 'none',
+                borderRadius: '10px',
+                fontSize: '15px',
+                fontWeight: 700,
+                textAlign: 'center',
+                marginBottom: '20px',
+              }}
+            >
+              View Product ↗
+            </a>
           )}
 
           {selectedTag.owner_id === currentUserId && (
-            <>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns:
+                  'repeat(auto-fit, minmax(min(100%, 140px), 1fr))',
+                gap: '10px',
+                marginBottom: '15px',
+              }}
+            >
               <button
                 type="button"
                 onClick={() => startEditingTag(selectedTag)}
                 disabled={saving}
                 style={{
-                  padding: '10px',
-                  marginRight: '10px',
+                  padding: '12px',
+                  backgroundColor: '#eff6ff',
+                  color: '#1d4ed8',
+                  border: '1px solid #bfdbfe',
+                  borderRadius: '8px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
                 }}
               >
                 Edit Product
@@ -642,8 +783,13 @@ export default function ProductTagEditor({
                 onClick={() => startMovingTag(selectedTag)}
                 disabled={saving}
                 style={{
-                  padding: '10px',
-                  marginRight: '10px',
+                  padding: '12px',
+                  backgroundColor: '#fff7ed',
+                  color: '#c2410c',
+                  border: '1px solid #fed7aa',
+                  borderRadius: '8px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
                 }}
               >
                 Move Marker
@@ -654,30 +800,39 @@ export default function ProductTagEditor({
                 onClick={() => void deleteProductTag(selectedTag)}
                 disabled={saving}
                 style={{
-                  padding: '10px',
-                  marginRight: '10px',
-                  backgroundColor: '#dc2626',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '5px',
+                  padding: '12px',
+                  backgroundColor: '#fef2f2',
+                  color: '#b91c1c',
+                  border: '1px solid #fecaca',
+                  borderRadius: '8px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
                 }}
               >
                 Delete Product Tag
               </button>
-            </>
+            </div>
           )}
 
           <button
             type="button"
             onClick={() => setSelectedTag(null)}
             disabled={saving}
-            style={{ padding: '10px' }}
+            style={{
+              width: '100%',
+              padding: '12px',
+              backgroundColor: '#f1f5f9',
+              color: '#475569',
+              border: 'none',
+              borderRadius: '8px',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
           >
             Close Details
           </button>
         </div>
       )}
-
       {editingTag && (
         <form
           onSubmit={updateProductTag}
