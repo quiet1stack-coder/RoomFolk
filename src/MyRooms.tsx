@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './lib/supabase'
+import ProductTagEditor from './ProductTagEditor'
 
 type Room = {
   id: string
@@ -22,6 +23,7 @@ export default function MyRooms({ refreshKey }: MyRoomsProps) {
   const [rooms, setRooms] = useState<RoomWithImage[]>([])
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState('')
+  const [editingRoomId, setEditingRoomId] = useState<string | null>(null)
 
   const loadRooms = useCallback(async () => {
     setLoading(true)
@@ -155,6 +157,33 @@ export default function MyRooms({ refreshKey }: MyRoomsProps) {
                 Created:{' '}
                 {new Date(room.created_at).toLocaleDateString()}
               </p>
+
+              {room.imageUrl && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setEditingRoomId(
+                      editingRoomId === room.id ? null : room.id
+                    )
+                  }
+                  style={{
+                    padding: '10px',
+                    marginTop: '10px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {editingRoomId === room.id
+                    ? 'Close Furniture Editor'
+                    : 'Edit Furniture Tags'}
+                </button>
+              )}
+
+              {editingRoomId === room.id && room.imageUrl && (
+                <ProductTagEditor
+                  roomId={room.id}
+                  imageUrl={room.imageUrl}
+                />
+              )}
             </div>
           </article>
         ))}
