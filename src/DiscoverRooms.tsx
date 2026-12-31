@@ -28,137 +28,175 @@ type ProductTag = {
   product_url: string | null;
 };
 
+function validProductUrl(url: string | null): string | null {
+  if (!url) return null;
+
+  try {
+    const parsed = new URL(url.trim());
+
+    if (parsed.protocol === "https:") {
+      return parsed.href;
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
+}
+
+const styles = {
+  card: {
+    background: "#ffffff",
+    border: "1px solid #e2e8f0",
+    borderRadius: "16px",
+    overflow: "hidden",
+    boxShadow: "0 4px 14px rgba(0,0,0,0.07)",
+    minWidth: 0,
+  } as const,
+
+  button: {
+    padding: "11px 18px",
+    borderRadius: "9px",
+    border: "none",
+    background: "#2563eb",
+    color: "#ffffff",
+    cursor: "pointer",
+    fontWeight: 700,
+  } as const,
+};
+
 export default function DiscoverRooms() {
   const [rooms, setRooms] = useState<PublicRoom[]>([]);
-  const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({});
   const [tags, setTags] = useState<ProductTag[]>([]);
+  const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({});
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState("All Rooms");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [tagWarning, setTagWarning] = useState<string | null>(null);
 
   const requestId = useRef(0);
   const activeUrls = useRef<string[]>([]);
+  const mounted = useRef(false);
 
   const clearPhotos = useCallback(() => {
-    activeUrls.current.forEach((url) => {
-      URL.revokeObjectURL(url);
-    });
-
+    activeUrls.current.forEach((url) => URL.revokeObjectURL(url));
     activeUrls.current = [];
     setPhotoUrls({});
   }, []);
 
   const loadPublicRooms = useCallback(async () => {
     const currentRequest = ++requestId.current;
+    const isCurrent = () =>
+      mounted.current && currentRequest === requestId.current;
 
     setLoading(true);
     setError(null);
+    setTagWarning(null);
     setRooms([]);
     setTags([]);
     setSelectedTag(null);
     clearPhotos();
 
-    const { data, error: roomError } = await supabase
-      .from("rooms")
-      .select(
-        "id, title, category, photo_path, is_public, created_at"
-      )
-      .eq("is_public", true)
-      .order("created_at", { ascending: false });
+    try {
+      const { data, error: roomError } = await supabase
+        .from("rooms")
+        .select("id, title, category, photo_path, is_public, created_at")
+        .eq("is_public", true)
+        .order("created_at", { ascending: false });
 
-    if (currentRequest !== requestId.current) return;
+      if (!isCurrent()) return;
+      if (roomError) throw roomError;
 
-    if (roomError) {
-      setError(roomError.message);
-      setLoading(false);
-      return;
-    }
+      const publicRooms: PublicRoom[] = data ?? [];
+      const roomIds = publicRooms.map((room) => room.id);
 
-    const publicRooms: PublicRoom[] = data ?? [];
-    const roomIds = publicRooms.map((room) => room.id);
+      let loadedTags: ProductTag[] = [];
 
-    if (roomIds.length > 0) {
-      const { data: tagData, error: tagError } = await supabase
-        .from("product_tags")
-        .select(
-          "id, room_id, owner_id, x_pct, y_pct, name, retailer, product_url"
-        )
-        .in("room_id", roomIds);
+      if (roomIds.length > 0) {
+        const { data: tagData, error: tagError } = await supabase
+          .from("product_tags")
+          .select(
+            "id, room_id, owner_id, x_pct, y_pct, name, retailer, product_url"
+          )
+          .in("room_id", roomIds);
 
-      if (currentRequest !== requestId.current) return;
+        if (!isCurrent()) return;
 
-      if (tagError) {
-        console.error("Furniture tags unavailable:", tagError.message);
-      } else {
-        setTags(tagData ?? []);
+        if (tagError) {
+          setTagWarning("Some furniture information could not be loaded.");
+          console.error("Tag loading error:", tagError.message);
+        } else {
+          loadedTags = (tagData ?? []) as ProductTag[];
+        }
       }
-    }
 
-    const urls: Record<string, string> = {};
-    const createdUrls: string[] = [];
+      const urls: Record<string, string> = {};
+      const createdUrls: string[] = [];
 
-    for (const room of publicRooms) {
-      if (currentRequest !== requestId.current) {
-        createdUrls.forEach(URL.revokeObjectURL);
+      for (const room of publicRooms) {
+        if (!isCurrent()) {
+          createdUrls.forEach((url) => URL.revokeObjectURL(url));
+          return;
+        }
+
+        if (!room.photo_path) continue;
+
+        const { data: photo, error: photoError } =
+          await supabase.storage
+            .from("room-photos")
+            .download(room.photo_path);
+
+        if (!isCurrent()) {
+          createdUrls.forEach((url) => URL.revokeObjectURL(url));
+          return;
+        }
+
+        if (photoError || !photo) {
+          console.warn("Photo unavailable:", room.title);
+          continue;
+        }
+
+        const objectUrl = URL.createObjectURL(photo);
+        urls[room.id] = objectUrl;
+        createdUrls.push(objectUrl);
+      }
+
+      if (!isCurrent()) {
+        createdUrls.forEach((url) => URL.revokeObjectURL(url));
         return;
       }
 
-      if (!room.photo_path) continue;
-
-      const { data: photo, error: photoError } =
-        await supabase.storage
-          .from("room-photos")
-          .download(room.photo_path);
-
-      if (currentRequest !== requestId.current) {
-        createdUrls.forEach(URL.revokeObjectURL);
-        return;
-      }
-
-      if (photoError || !photo) {
-        console.error(
-          "Photograph unavailable:",
-          room.title,
-          photoError?.message
+      activeUrls.current = createdUrls;
+      setPhotoUrls(urls);
+      setTags(loadedTags);
+      setRooms(publicRooms);
+    } catch (err) {
+      if (isCurrent()) {
+        setError(
+          err instanceof Error ? err.message : "Unable to load rooms."
         );
-        continue;
       }
-
-      const objectUrl = URL.createObjectURL(photo);
-
-      urls[room.id] = objectUrl;
-      createdUrls.push(objectUrl);
+    } finally {
+      if (isCurrent()) setLoading(false);
     }
-
-    if (currentRequest !== requestId.current) {
-      createdUrls.forEach(URL.revokeObjectURL);
-      return;
-    }
-
-    activeUrls.current = createdUrls;
-
-    setPhotoUrls(urls);
-    setRooms(publicRooms);
-    setLoading(false);
   }, [clearPhotos]);
 
   useEffect(() => {
+    mounted.current = true;
     void loadPublicRooms();
 
     return () => {
+      mounted.current = false;
       requestId.current += 1;
 
-      activeUrls.current.forEach((url) => {
-        URL.revokeObjectURL(url);
-      });
-
+      activeUrls.current.forEach((url) => URL.revokeObjectURL(url));
       activeUrls.current = [];
     };
   }, [loadPublicRooms]);
 
   const categories = useMemo(() => {
-    const uniqueCategories = Array.from(
+    const unique = Array.from(
       new Set(
         rooms
           .map((room) => room.category)
@@ -166,102 +204,107 @@ export default function DiscoverRooms() {
       )
     ).sort();
 
-    return ["All Rooms", ...uniqueCategories];
+    return ["All Rooms", ...unique];
   }, [rooms]);
 
+  const effectiveCategory = categories.includes(selectedCategory)
+    ? selectedCategory
+    : "All Rooms";
+
   const filteredRooms = useMemo(() => {
-    if (selectedCategory === "All Rooms") {
-      return rooms;
-    }
+    if (effectiveCategory === "All Rooms") return rooms;
 
     return rooms.filter(
-      (room) => room.category === selectedCategory
+      (room) => room.category === effectiveCategory
     );
-  }, [rooms, selectedCategory]);
-
-  useEffect(() => {
-    if (!categories.includes(selectedCategory)) {
-      setSelectedCategory("All Rooms");
-    }
-  }, [categories, selectedCategory]);
-
-  function validProductUrl(url: string | null) {
-    if (!url) return null;
-
-    try {
-      const parsed = new URL(url);
-
-      if (
-        parsed.protocol === "https:" ||
-        parsed.protocol === "http:"
-      ) {
-        return parsed.href;
-      }
-    } catch {
-      return null;
-    }
-
-    return null;
-  }
+  }, [rooms, effectiveCategory]);
 
   return (
     <section
       style={{
-        padding: "24px",
-        maxWidth: "1100px",
-        margin: "auto",
+        padding: "clamp(12px, 3vw, 28px)",
+        maxWidth: "1200px",
+        margin: "0 auto",
+        color: "#0f172a",
       }}
     >
-      <h2>Discover Rooms</h2>
+      <h2 style={{ fontSize: "28px", marginBottom: "8px" }}>
+        Discover Rooms
+      </h2>
 
-      <p>Explore rooms shared by the RoomFolk community.</p>
+      <p style={{ color: "#475569" }}>
+        Explore inspiring spaces and shop the furniture you love.
+      </p>
 
-      <button
-        onClick={() => void loadPublicRooms()}
-        disabled={loading}
+      <div
         style={{
-          padding: "10px 18px",
-          marginBottom: "20px",
-          cursor: "pointer",
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "end",
+          gap: "16px",
+          marginBottom: "24px",
         }}
       >
-        {loading ? "Loading..." : "Refresh Rooms"}
-      </button>
-
-      <div style={{ marginBottom: "20px" }}>
-        <label htmlFor="category-filter">
-          <strong>Filter by Category:</strong>
-        </label>
-
-        <select
-          id="category-filter"
-          value={selectedCategory}
-          onChange={(event) =>
-            setSelectedCategory(event.target.value)
-          }
+        <button
+          type="button"
+          onClick={() => void loadPublicRooms()}
+          disabled={loading}
           style={{
-            display: "block",
-            marginTop: "8px",
-            padding: "10px",
-            minWidth: "220px",
+            ...styles.button,
+            opacity: loading ? 0.6 : 1,
           }}
         >
-          {categories.map((category) => (
-            <option key={category} value={category}>
-              {category}
-            </option>
-          ))}
-        </select>
+          {loading ? "Loading..." : "Refresh Rooms"}
+        </button>
+
+        <div>
+          <label
+            htmlFor="category-filter"
+            style={{ display: "block", fontWeight: 700 }}
+          >
+            Filter by Category
+          </label>
+
+          <select
+            id="category-filter"
+            value={effectiveCategory}
+            onChange={(event) =>
+              setSelectedCategory(event.target.value)
+            }
+            style={{
+              marginTop: "6px",
+              padding: "10px",
+              borderRadius: "8px",
+              border: "1px solid #94a3b8",
+              minWidth: "190px",
+              maxWidth: "100%",
+              background: "#ffffff",
+              color: "#0f172a",
+            }}
+          >
+            {categories.map((category) => (
+              <option key={category} value={category}>
+                {category}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {error && (
-        <p style={{ color: "red" }}>
+        <p role="alert" style={{ color: "#b91c1c" }}>
           Error loading rooms: {error}
         </p>
       )}
 
+      {tagWarning && (
+        <p role="status" style={{ color: "#92400e" }}>
+          {tagWarning}
+        </p>
+      )}
+
       {!loading && !error && (
-        <p>
+        <p style={{ color: "#475569" }}>
           Showing {filteredRooms.length} of {rooms.length} published rooms
         </p>
       )}
@@ -270,12 +313,19 @@ export default function DiscoverRooms() {
         <p>No public rooms available yet.</p>
       )}
 
+      {!loading &&
+        !error &&
+        rooms.length > 0 &&
+        filteredRooms.length === 0 && (
+          <p>No rooms match the selected category.</p>
+        )}
+
       <div
         style={{
           display: "grid",
           gridTemplateColumns:
-            "repeat(auto-fit, minmax(260px, 1fr))",
-          gap: "20px",
+            "repeat(auto-fit, minmax(min(100%, 280px), 1fr))",
+          gap: "22px",
         }}
       >
         {filteredRooms.map((room) => {
@@ -283,21 +333,21 @@ export default function DiscoverRooms() {
             (tag) => tag.room_id === room.id
           );
 
+          const activeTag = roomTags.find(
+            (tag) => tag.id === selectedTag
+          );
+
+          const productLink = activeTag
+            ? validProductUrl(activeTag.product_url)
+            : null;
+
           return (
-            <article
-              key={room.id}
-              style={{
-                border: "1px solid #ddd",
-                borderRadius: "12px",
-                overflow: "hidden",
-                background: "#fff",
-              }}
-            >
+            <article key={room.id} style={styles.card}>
               <div
                 style={{
-                  height: "220px",
+                  height: "250px",
                   position: "relative",
-                  background: "#f1f1f1",
+                  background: "#e2e8f0",
                   overflow: "hidden",
                 }}
               >
@@ -309,93 +359,183 @@ export default function DiscoverRooms() {
                       width: "100%",
                       height: "100%",
                       objectFit: "cover",
+                      display: "block",
                     }}
                   />
                 ) : (
-                  <span>
+                  <div
+                    style={{
+                      height: "100%",
+                      display: "grid",
+                      placeItems: "center",
+                      color: "#475569",
+                    }}
+                  >
                     {room.photo_path
                       ? "Photograph unavailable"
                       : "No photograph"}
-                  </span>
+                  </div>
                 )}
 
                 {photoUrls[room.id] &&
-                  roomTags.map((tag) => (
-                    <button
-                      key={tag.id}
-                      onClick={() =>
-                        setSelectedTag(
-                          selectedTag === tag.id ? null : tag.id
-                        )
-                      }
-                      title={tag.name}
-                      style={{
-                        position: "absolute",
-                        left: `${tag.x_pct}%`,
-                        top: `${tag.y_pct}%`,
-                        transform: "translate(-50%, -50%)",
-                        width: "28px",
-                        height: "28px",
-                        borderRadius: "50%",
-                        border: "2px solid white",
-                        background: "#2563eb",
-                        color: "white",
-                        cursor: "pointer",
-                        fontWeight: "bold",
-                      }}
-                    >
-                      +
-                    </button>
-                  ))}
-              </div>
+                  roomTags.map((tag) => {
+                    const isSelected = selectedTag === tag.id;
 
-              <div style={{ padding: "16px" }}>
-                <h3>{room.title}</h3>
+                    const x = Math.min(
+                      100,
+                      Math.max(0, Number(tag.x_pct) || 0)
+                    );
 
-                <p>
-                  <strong>Category:</strong> {room.category}
-                </p>
-
-                <p style={{ color: "#666" }}>
-                  Published Room
-                </p>
-
-                {roomTags
-                  .filter((tag) => tag.id === selectedTag)
-                  .map((tag) => {
-                    const productLink = validProductUrl(
-                      tag.product_url
+                    const y = Math.min(
+                      100,
+                      Math.max(0, Number(tag.y_pct) || 0)
                     );
 
                     return (
-                      <div
+                      <button
                         key={tag.id}
+                        type="button"
+                        title={tag.name}
+                        aria-label={`View ${tag.name}`}
+                        aria-pressed={isSelected}
+                        onClick={() =>
+                          setSelectedTag(
+                            isSelected ? null : tag.id
+                          )
+                        }
                         style={{
-                          marginTop: "12px",
-                          padding: "12px",
-                          background: "#f8fafc",
-                          borderRadius: "8px",
-                          border: "1px solid #ddd",
+                          position: "absolute",
+                          left: `${x}%`,
+                          top: `${y}%`,
+                          transform: "translate(-50%, -50%)",
+                          width: isSelected ? "38px" : "32px",
+                          height: isSelected ? "38px" : "32px",
+                          borderRadius: "50%",
+                          border: "3px solid #ffffff",
+                          background: isSelected
+                            ? "#ea580c"
+                            : "#2563eb",
+                          color: "#ffffff",
+                          fontSize: "20px",
+                          fontWeight: 700,
+                          cursor: "pointer",
+                          boxShadow: "0 2px 8px rgba(0,0,0,0.3)",
                         }}
                       >
-                        <strong>{tag.name}</strong>
-
-                        {tag.retailer && (
-                          <p>Retailer: {tag.retailer}</p>
-                        )}
-
-                        {productLink && (
-                          <a
-                            href={productLink}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            View Product
-                          </a>
-                        )}
-                      </div>
+                        {isSelected ? "✓" : "+"}
+                      </button>
                     );
                   })}
+              </div>
+
+              <div style={{ padding: "20px" }}>
+                <h3
+                  style={{
+                    margin: "0 0 8px",
+                    fontSize: "21px",
+                  }}
+                >
+                  {room.title}
+                </h3>
+
+                <p style={{ color: "#475569" }}>
+                  <strong>Category:</strong> {room.category}
+                </p>
+
+                <p
+                  style={{
+                    color: "#2563eb",
+                    fontWeight: 600,
+                    fontSize: "14px",
+                  }}
+                >
+                  {roomTags.length} furniture{" "}
+                  {roomTags.length === 1 ? "tag" : "tags"}
+                </p>
+
+                {activeTag && (
+                  <div
+                    style={{
+                      marginTop: "16px",
+                      padding: "18px",
+                      background: "#f8fafc",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: "12px",
+                    }}
+                  >
+                    <p
+                      style={{
+                        fontSize: "12px",
+                        color: "#475569",
+                        fontWeight: 700,
+                        letterSpacing: "1px",
+                        margin: "0 0 8px",
+                      }}
+                    >
+                      FEATURED PRODUCT
+                    </p>
+
+                    <h4
+                      style={{
+                        fontSize: "20px",
+                        margin: "0 0 10px",
+                      }}
+                    >
+                      {activeTag.name}
+                    </h4>
+
+                    <p style={{ color: "#334155" }}>
+                      <strong>Retailer:</strong>{" "}
+                      {activeTag.retailer?.trim() || "Not specified"}
+                    </p>
+
+                    {productLink ? (
+                      <a
+                        href={productLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{
+                          display: "block",
+                          padding: "12px",
+                          marginTop: "14px",
+                          borderRadius: "9px",
+                          background: "#2563eb",
+                          color: "#ffffff",
+                          textAlign: "center",
+                          textDecoration: "none",
+                          fontWeight: 700,
+                        }}
+                      >
+                        View Product ↗
+                      </a>
+                    ) : (
+                      <p
+                        style={{
+                          color: "#64748b",
+                          fontSize: "14px",
+                        }}
+                      >
+                        No secure shopping link is available.
+                      </p>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => setSelectedTag(null)}
+                      style={{
+                        marginTop: "12px",
+                        padding: "8px 0",
+                        background: "transparent",
+                        border: "none",
+                        color: "#334155",
+                        cursor: "pointer",
+                        textDecoration: "underline",
+                      }}
+                    >
+                      Close product details
+                    </button>
+                  </div>
+                )}
               </div>
             </article>
           );
