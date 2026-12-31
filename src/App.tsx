@@ -1,122 +1,177 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import type { User } from '@supabase/supabase-js'
+import { supabase } from './lib/supabase'
+import RoomSecurityTest from './RoomSecurityTest'
+import RoomPhotoUpload from './RoomPhotoUpload'
+import PhotoSecurityTest from './PhotoSecurityTest'
+import PhotoDeleteTest from './PhotoDeleteTest'
 
-function App() {
-  const [count, setCount] = useState(0)
+export default function App() {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [user, setUser] = useState<User | null>(null)
+  const [message, setMessage] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data, error }) => {
+      if (!error) {
+        setUser(data.user)
+      }
+    })
+
+    const { data: listener } =
+      supabase.auth.onAuthStateChange((_event, session) => {
+        setUser(session?.user ?? null)
+      })
+
+    return () => {
+      listener.subscription.unsubscribe()
+    }
+  }, [])
+
+  async function signUp(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    setLoading(true)
+    setMessage('')
+
+    const { error } = await supabase.auth.signUp({
+      email,
+      password,
+    })
+
+    if (error) {
+      setMessage(error.message)
+    } else {
+      setMessage(
+        'Registration submitted. Check your email for confirmation.'
+      )
+    }
+
+    setLoading(false)
+  }
+
+  async function signIn() {
+    setLoading(true)
+    setMessage('')
+
+    const { error } =
+      await supabase.auth.signInWithPassword({
+        email,
+        password,
+      })
+
+    if (error) {
+      setMessage(error.message)
+    } else {
+      setMessage('Successfully signed in!')
+    }
+
+    setLoading(false)
+  }
+
+  async function signOut() {
+    setLoading(true)
+
+    const { error } = await supabase.auth.signOut()
+
+    if (error) {
+      setMessage(error.message)
+    } else {
+      setUser(null)
+      setMessage('Successfully signed out.')
+    }
+
+    setLoading(false)
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <main
+      style={{
+        maxWidth: '450px',
+        margin: '60px auto',
+        padding: '24px',
+        fontFamily: 'Arial, sans-serif',
+      }}
+    >
+      <h1>RoomFolk</h1>
 
-      <div className="ticks"></div>
+      <p>Share your space. Discover your style.</p>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      {user ? (
+        <section>
+          <h2>Welcome to RoomFolk!</h2>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+          <p>Signed in as: {user.email}</p>
+
+          <button
+            type="button"
+            onClick={signOut}
+            disabled={loading}
+          >
+            Sign Out
+          </button>
+          <RoomSecurityTest />
+          <RoomPhotoUpload />
+          <PhotoSecurityTest />
+          <PhotoDeleteTest />
+        </section>
+      ) : (
+        <form onSubmit={signUp}>
+          <h2>Create an Account</h2>
+
+          <label htmlFor="email">Email Address</label>
+
+          <input
+            id="email"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            style={{
+              display: 'block',
+              width: '100%',
+              marginBottom: '16px',
+              padding: '10px',
+              boxSizing: 'border-box',
+            }}
+          />
+
+          <label htmlFor="password">Password</label>
+
+          <input
+            id="password"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            minLength={6}
+            style={{
+              display: 'block',
+              width: '100%',
+              marginBottom: '16px',
+              padding: '10px',
+              boxSizing: 'border-box',
+            }}
+          />
+
+          <button type="submit" disabled={loading}>
+            Create Account
+          </button>
+
+          <button
+            type="button"
+            onClick={signIn}
+            disabled={loading || !email || !password}
+            style={{ marginLeft: '10px' }}
+          >
+            Sign In
+          </button>
+        </form>
+      )}
+
+      <p role="status">{message}</p>
+    </main>
   )
 }
-
-export default App
