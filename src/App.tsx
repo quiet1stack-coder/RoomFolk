@@ -9,6 +9,7 @@ import PhotoDeleteTest from './PhotoDeleteTest'
 import CreateRoomPost from './CreateRoomPost'
 import MyRooms from './MyRooms'
 import ProductTagSecurityTest from './ProductTagSecurityTest'
+import DiscoverRooms from './DiscoverRooms'
 
 export default function App() {
   const [email, setEmail] = useState('')
@@ -128,6 +129,7 @@ export default function App() {
           />
           <MyRooms refreshKey={roomsRefreshKey} />
           <ProductTagSecurityTest />
+          <DiscoverRooms />
         </section>
       ) : (
         <form onSubmit={signUp}>

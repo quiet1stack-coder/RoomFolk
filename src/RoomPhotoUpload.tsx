@@ -59,12 +59,8 @@ export default function RoomPhotoUpload() {
 
       const fileName = `${crypto.randomUUID()}.${extension}`
       const filePath = `${userId}/${fileName}`
-      console.log('RoomFolk upload diagnostics:', {
-  userId,
-  filePath,
-  bucket: 'room-photos',
-})
 
+      
       const { error } = await supabase.storage
         .from('room-photos')
         .upload(filePath, file, {
