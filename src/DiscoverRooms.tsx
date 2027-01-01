@@ -7,14 +7,22 @@ import {
 } from "react";
 
 import { supabase } from "./lib/supabase";
+import CreatorProfilePage from "./CreatorProfilePage";
 
 type PublicRoom = {
   id: string;
+  owner_id: string;
   title: string;
   category: string;
   photo_path: string | null;
   is_public: boolean;
   created_at: string;
+};
+
+type CreatorProfile = {
+  id: string;
+  username: string;
+  bio: string | null;
 };
 
 type ProductTag = {
@@ -44,93 +52,131 @@ function validProductUrl(url: string | null): string | null {
   return null;
 }
 
-const styles = {
-  card: {
-    background: "#ffffff",
-    border: "1px solid #e2e8f0",
-    borderRadius: "16px",
-    overflow: "hidden",
-    boxShadow: "0 4px 14px rgba(0,0,0,0.07)",
-    minWidth: 0,
-  } as const,
-
-  button: {
-    padding: "11px 18px",
-    borderRadius: "9px",
-    border: "none",
-    background: "#2563eb",
-    color: "#ffffff",
-    cursor: "pointer",
-    fontWeight: 700,
-  } as const,
-};
-
 export default function DiscoverRooms() {
   const [rooms, setRooms] = useState<PublicRoom[]>([]);
+  const [profiles, setProfiles] = useState<CreatorProfile[]>([]);
   const [tags, setTags] = useState<ProductTag[]>([]);
   const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({});
+
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
+
+  const [selectedCreatorId, setSelectedCreatorId] =
+    useState<string | null>(null);
+
   const [selectedCategory, setSelectedCategory] = useState("All Rooms");
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [tagWarning, setTagWarning] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
 
   const requestId = useRef(0);
   const activeUrls = useRef<string[]>([]);
   const mounted = useRef(false);
 
   const clearPhotos = useCallback(() => {
-    activeUrls.current.forEach((url) => URL.revokeObjectURL(url));
+    activeUrls.current.forEach((url) => {
+      URL.revokeObjectURL(url);
+    });
+
     activeUrls.current = [];
     setPhotoUrls({});
   }, []);
 
   const loadPublicRooms = useCallback(async () => {
     const currentRequest = ++requestId.current;
+
     const isCurrent = () =>
       mounted.current && currentRequest === requestId.current;
 
     setLoading(true);
     setError(null);
-    setTagWarning(null);
+    setWarning(null);
+
     setRooms([]);
+    setProfiles([]);
     setTags([]);
     setSelectedTag(null);
+
     clearPhotos();
 
     try {
-      const { data, error: roomError } = await supabase
+      // Load published rooms only.
+      const { data: roomData, error: roomError } = await supabase
         .from("rooms")
-        .select("id, title, category, photo_path, is_public, created_at")
+        .select(
+          "id, owner_id, title, category, photo_path, is_public, created_at"
+        )
         .eq("is_public", true)
         .order("created_at", { ascending: false });
 
       if (!isCurrent()) return;
-      if (roomError) throw roomError;
 
-      const publicRooms: PublicRoom[] = data ?? [];
+      if (roomError) {
+        throw roomError;
+      }
+
+      const publicRooms: PublicRoom[] = roomData ?? [];
+
       const roomIds = publicRooms.map((room) => room.id);
 
+      const ownerIds = Array.from(
+        new Set(publicRooms.map((room) => room.owner_id))
+      );
+
+      let loadedProfiles: CreatorProfile[] = [];
       let loadedTags: ProductTag[] = [];
 
+      // Load creator profiles.
+      if (ownerIds.length > 0) {
+        const { data: profileData, error: profileError } =
+          await supabase
+            .from("profiles")
+            .select("id, username, bio")
+            .in("id", ownerIds);
+
+        if (!isCurrent()) return;
+
+        if (profileError) {
+          console.error(
+            "Creator profiles unavailable:",
+            profileError.message
+          );
+
+          setWarning(
+            "Some creator information could not be loaded."
+          );
+        } else {
+          loadedProfiles = profileData ?? [];
+        }
+      }
+
+      // Load furniture tags.
       if (roomIds.length > 0) {
-        const { data: tagData, error: tagError } = await supabase
-          .from("product_tags")
-          .select(
-            "id, room_id, owner_id, x_pct, y_pct, name, retailer, product_url"
-          )
-          .in("room_id", roomIds);
+        const { data: tagData, error: tagError } =
+          await supabase
+            .from("product_tags")
+            .select(
+              "id, room_id, owner_id, x_pct, y_pct, name, retailer, product_url"
+            )
+            .in("room_id", roomIds);
 
         if (!isCurrent()) return;
 
         if (tagError) {
-          setTagWarning("Some furniture information could not be loaded.");
-          console.error("Tag loading error:", tagError.message);
+          console.error(
+            "Furniture tags unavailable:",
+            tagError.message
+          );
+
+          setWarning(
+            "Some creator or furniture information could not be loaded."
+          );
         } else {
           loadedTags = (tagData ?? []) as ProductTag[];
         }
       }
 
+      // Download published room photographs.
       const urls: Record<string, string> = {};
       const createdUrls: string[] = [];
 
@@ -153,11 +199,17 @@ export default function DiscoverRooms() {
         }
 
         if (photoError || !photo) {
-          console.warn("Photo unavailable:", room.title);
+          console.warn(
+            "Photograph unavailable:",
+            room.title,
+            photoError?.message
+          );
+
           continue;
         }
 
         const objectUrl = URL.createObjectURL(photo);
+
         urls[room.id] = objectUrl;
         createdUrls.push(objectUrl);
       }
@@ -168,29 +220,39 @@ export default function DiscoverRooms() {
       }
 
       activeUrls.current = createdUrls;
+
       setPhotoUrls(urls);
+      setProfiles(loadedProfiles);
       setTags(loadedTags);
       setRooms(publicRooms);
     } catch (err) {
       if (isCurrent()) {
         setError(
-          err instanceof Error ? err.message : "Unable to load rooms."
+          err instanceof Error
+            ? err.message
+            : "Unable to load published rooms."
         );
       }
     } finally {
-      if (isCurrent()) setLoading(false);
+      if (isCurrent()) {
+        setLoading(false);
+      }
     }
   }, [clearPhotos]);
 
   useEffect(() => {
     mounted.current = true;
+
     void loadPublicRooms();
 
     return () => {
       mounted.current = false;
       requestId.current += 1;
 
-      activeUrls.current.forEach((url) => URL.revokeObjectURL(url));
+      activeUrls.current.forEach((url) => {
+        URL.revokeObjectURL(url);
+      });
+
       activeUrls.current = [];
     };
   }, [loadPublicRooms]);
@@ -212,12 +274,24 @@ export default function DiscoverRooms() {
     : "All Rooms";
 
   const filteredRooms = useMemo(() => {
-    if (effectiveCategory === "All Rooms") return rooms;
+    if (effectiveCategory === "All Rooms") {
+      return rooms;
+    }
 
     return rooms.filter(
       (room) => room.category === effectiveCategory
     );
   }, [rooms, effectiveCategory]);
+
+  // Display the selected creator profile.
+  if (selectedCreatorId) {
+    return (
+      <CreatorProfilePage
+        creatorId={selectedCreatorId}
+        onBack={() => setSelectedCreatorId(null)}
+      />
+    );
+  }
 
   return (
     <section
@@ -250,7 +324,13 @@ export default function DiscoverRooms() {
           onClick={() => void loadPublicRooms()}
           disabled={loading}
           style={{
-            ...styles.button,
+            padding: "11px 18px",
+            borderRadius: "9px",
+            border: "none",
+            background: "#2563eb",
+            color: "#ffffff",
+            cursor: loading ? "wait" : "pointer",
+            fontWeight: 700,
             opacity: loading ? 0.6 : 1,
           }}
         >
@@ -260,7 +340,10 @@ export default function DiscoverRooms() {
         <div>
           <label
             htmlFor="category-filter"
-            style={{ display: "block", fontWeight: 700 }}
+            style={{
+              display: "block",
+              fontWeight: 700,
+            }}
           >
             Filter by Category
           </label>
@@ -297,9 +380,9 @@ export default function DiscoverRooms() {
         </p>
       )}
 
-      {tagWarning && (
+      {warning && (
         <p role="status" style={{ color: "#92400e" }}>
-          {tagWarning}
+          {warning}
         </p>
       )}
 
@@ -329,6 +412,10 @@ export default function DiscoverRooms() {
         }}
       >
         {filteredRooms.map((room) => {
+          const creator = profiles.find(
+            (profile) => profile.id === room.owner_id
+          );
+
           const roomTags = tags.filter(
             (tag) => tag.room_id === room.id
           );
@@ -342,7 +429,18 @@ export default function DiscoverRooms() {
             : null;
 
           return (
-            <article key={room.id} style={styles.card}>
+            <article
+              key={room.id}
+              style={{
+                background: "#ffffff",
+                border: "1px solid #e2e8f0",
+                borderRadius: "16px",
+                overflow: "hidden",
+                boxShadow: "0 4px 14px rgba(0,0,0,0.07)",
+                minWidth: 0,
+              }}
+            >
+              {/* Room photograph */}
               <div
                 style={{
                   height: "250px",
@@ -377,6 +475,7 @@ export default function DiscoverRooms() {
                   </div>
                 )}
 
+                {/* Interactive furniture markers */}
                 {photoUrls[room.id] &&
                   roomTags.map((tag) => {
                     const isSelected = selectedTag === tag.id;
@@ -428,6 +527,7 @@ export default function DiscoverRooms() {
                   })}
               </div>
 
+              {/* Room details */}
               <div style={{ padding: "20px" }}>
                 <h3
                   style={{
@@ -442,6 +542,66 @@ export default function DiscoverRooms() {
                   <strong>Category:</strong> {room.category}
                 </p>
 
+                {/* Clickable creator information */}
+                <div
+                  style={{
+                    marginTop: "14px",
+                    marginBottom: "14px",
+                    padding: "12px",
+                    background: "#f1f5f9",
+                    borderRadius: "10px",
+                  }}
+                >
+                  <p
+                    style={{
+                      margin: "0 0 5px",
+                      fontSize: "12px",
+                      color: "#475569",
+                      fontWeight: 700,
+                    }}
+                  >
+                    CREATED BY
+                  </p>
+
+                  {creator ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedCreatorId(creator.id)
+                      }
+                      style={{
+                        padding: "8px 0",
+                        border: "none",
+                        background: "transparent",
+                        color: "#1d4ed8",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        textDecoration: "underline",
+                        fontSize: "16px",
+                      }}
+                    >
+                      {creator.username}
+                    </button>
+                  ) : (
+                    <strong style={{ color: "#64748b" }}>
+                      RoomFolk Creator
+                    </strong>
+                  )}
+
+                  {creator?.bio && (
+                    <p
+                      style={{
+                        margin: "8px 0 0",
+                        fontSize: "14px",
+                        color: "#475569",
+                        overflowWrap: "anywhere",
+                      }}
+                    >
+                      {creator.bio}
+                    </p>
+                  )}
+                </div>
+
                 <p
                   style={{
                     color: "#2563eb",
@@ -453,6 +613,7 @@ export default function DiscoverRooms() {
                   {roomTags.length === 1 ? "tag" : "tags"}
                 </p>
 
+                {/* Product shopping card */}
                 {activeTag && (
                   <div
                     style={{

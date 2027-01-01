@@ -10,6 +10,7 @@ import CreateRoomPost from './CreateRoomPost'
 import MyRooms from './MyRooms'
 import ProductTagSecurityTest from './ProductTagSecurityTest'
 import DiscoverRooms from './DiscoverRooms'
+import EditCreatorProfile from "./EditCreatorProfile";
 
 export default function App() {
   const [email, setEmail] = useState('')
@@ -130,6 +131,7 @@ export default function App() {
           <MyRooms refreshKey={roomsRefreshKey} />
           <ProductTagSecurityTest />
           <DiscoverRooms />
+          <EditCreatorProfile userId={user.id} />
         </section>
       ) : (
         <form onSubmit={signUp}>
