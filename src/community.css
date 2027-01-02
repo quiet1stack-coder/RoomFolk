@@ -494,12 +494,6 @@ a.rf-shop-item:hover {
   display: none;
 }
 
-.rf-photo-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .rf-photo-count {
   position: absolute;
   right: 14px;
@@ -525,4 +519,59 @@ a.rf-shop-item:hover {
   padding: 10px 16px 0;
   color: #475569;
   font-size: 14px;
+}
+
+/* Create Room */
+.rf-create-room {
+  max-width: 700px;
+  margin-inline: auto;
+}
+
+.rf-create-room > form {
+  margin-top: 18px;
+}
+
+.rf-create-room > input[hidden] {
+  display: none;
+}
+
+.rf-draft-photo {
+  position: relative;
+}
+
+.rf-draft-photo img {
+  cursor: crosshair;
+}
+
+.rf-draft-photo .rf-marker {
+  font-size: 15px;
+}
+
+.rf-draft-photo .rf-marker-open {
+  background: #c2410c;
+  pointer-events: none;
+}
+
+.rf-draft-tags {
+  margin: 12px 0 0;
+  padding-left: 22px;
+  overflow-wrap: anywhere;
+}
+
+.rf-edit-room .rf-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 22px 0 14px;
+}
+
+.rf-edit-room .rf-checkbox input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+
+.rf-create-room > .rf-secondary-button {
+  margin-top: 16px;
 }

@@ -24,6 +24,7 @@ import { useNewNotifications } from "./lib/useNewNotifications";
 import { useOnline } from "./lib/useOnline";
 
 import CreateRoomPost from "./CreateRoomPost";
+import EditRoomPage from "./EditRoomPage";
 import Notifications from "./Notifications";
 import MyRooms from "./MyRooms";
 import Community from "./Community";
@@ -50,7 +51,10 @@ const DeveloperTools = import.meta.env.DEV
   ? lazy(() => import("./DeveloperTools"))
   : null;
 
-type Page = Exclude<Route["page"], "room" | "creator" | "missing">;
+type Page = Exclude<
+  Route["page"],
+  "room" | "creator" | "edit" | "missing"
+>;
 
 // What the browser's tab and history call each page.
 const pageTitles: Record<Route["page"], string> = {
@@ -60,6 +64,7 @@ const pageTitles: Record<Route["page"], string> = {
   creator: "Creator",
   create: "Create room",
   rooms: "My rooms",
+  edit: "Edit room",
   profile: "My profile",
   notifications: "Notifications",
   review: "Review reports",
@@ -143,6 +148,45 @@ export default function App() {
   }, [resetting]);
 
   const [roomsRefreshKey, setRoomsRefreshKey] = useState(0);
+
+  // The room forms you have opened: "create", or the id of a room being edited.
+  // They stay open while you visit other pages, so unsaved photos and tags are
+  // still there when you come back.
+  const [forms, setForms] = useState<{ userId?: string; open: string[] }>({
+    open: [],
+  });
+
+  const openForms = forms.userId === user?.id ? forms.open : [];
+
+  const shownForm =
+    page === "create"
+      ? "create"
+      : entry.route.page === "edit"
+        ? entry.route.id
+        : null;
+
+  if (user && shownForm && !openForms.includes(shownForm)) {
+    setForms({ userId: user.id, open: [...openForms, shownForm] });
+  }
+
+  // Goes to My Rooms, unless they left the form while it was saving.
+  function finishForm(form: string, text: string) {
+    const { route } = currentEntry();
+
+    setRoomsRefreshKey((current) => current + 1);
+
+    if (route.page === "edit" ? route.id === form : route.page === form) {
+      navigate({ page: "rooms" });
+    }
+
+    // Editing the room again loads it afresh.
+    setForms((current) => ({
+      ...current,
+      open: current.open.filter((open) => open !== form),
+    }));
+
+    say(text);
+  }
 
   // True while signing out on purpose, so only other endings are explained.
   const leaving = useRef(false);
@@ -279,24 +323,9 @@ export default function App() {
         return <Community entry={entry} />;
 
       case "create":
-        return (
-          <section>
-            <h2>Create Room</h2>
-
-            <ProfileReminder
-              userId={user!.id}
-              onOpenProfile={() => navigate({ page: "profile" })}
-            />
-
-            <CreateRoomPost
-              onRoomCreated={(warning) => {
-                setRoomsRefreshKey((current) => current + 1);
-                navigate({ page: "rooms" });
-                say(warning || "Room created successfully.");
-              }}
-            />
-          </section>
-        );
+      case "edit":
+        // Shown by the parts that stay open below.
+        return null;
 
       case "rooms":
         return (
@@ -610,7 +639,10 @@ export default function App() {
                   key={item.id}
                   type="button"
                   className={`rf-nav-button ${
-                    page === item.id ? "active" : ""
+                    page === item.id ||
+                    (page === "edit" && item.id === "rooms")
+                      ? "active"
+                      : ""
                   }`}
                   aria-current={
                     page === item.id ? "page" : undefined
@@ -654,6 +686,32 @@ export default function App() {
               >
                 {renderPage()}
               </ErrorBoundary>
+
+              {openForms.map((form) => (
+                <section key={form} hidden={form !== shownForm}>
+                  <ErrorBoundary>
+                    <h2>{form === "create" ? "Create Room" : "Edit Room"}</h2>
+
+                    {form === "create" ? (
+                      <>
+                        <ProfileReminder
+                          userId={user.id}
+                          onOpenProfile={() => navigate({ page: "profile" })}
+                        />
+
+                        <CreateRoomPost
+                          onRoomCreated={(text) => finishForm(form, text)}
+                        />
+                      </>
+                    ) : (
+                      <EditRoomPage
+                        roomId={form}
+                        onDone={(text) => finishForm(form, text)}
+                      />
+                    )}
+                  </ErrorBoundary>
+                </section>
+              ))}
             </div>
           </div>
         </>
