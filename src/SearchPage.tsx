@@ -6,6 +6,7 @@ import { searchCreators, searchItems } from "./lib/rooms";
 import type { Creator, ItemResult } from "./lib/rooms";
 import { linkTo, navigate, updateAddress } from "./lib/router";
 import type { Links } from "./lib/useLinks";
+import Avatar from "./Avatar";
 import LoadError from "./LoadError";
 import { ShopLink } from "./RoomCard";
 import RoomList from "./RoomList";
@@ -165,9 +166,7 @@ function CreatorAndItemResults({ query }: { query: string }) {
                   className="rf-name-button"
                   href={linkTo({ page: "creator", id: creator.id })}
                 >
-                  <span className="rf-avatar" aria-hidden="true">
-                    {creator.username.charAt(0).toUpperCase()}
-                  </span>
+                  <Avatar path={creator.avatar_path} name={creator.username} />
                   {creator.username}
                 </a>
 
