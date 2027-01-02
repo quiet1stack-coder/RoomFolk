@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { supabase } from './lib/supabase'
+import { preparePhoto } from './lib/preparePhoto'
 
 type CreateRoomPostProps = {
   onRoomCreated?: () => void
@@ -86,21 +87,21 @@ export default function CreateRoomPost({
 
       const userId = authData.user.id
 
-      const extension =
-        file.type === 'image/png'
-          ? 'png'
-          : file.type === 'image/webp'
-            ? 'webp'
-            : 'jpg'
+      // Remove hidden details, such as GPS position, before uploading.
+      const photo = await preparePhoto(file)
 
-      const fileName = `${crypto.randomUUID()}.${extension}`
+      if (photo.size > MAX_FILE_SIZE) {
+        throw new Error('The photograph must be 5 MB or smaller.')
+      }
+
+      const fileName = `${crypto.randomUUID()}.jpg`
       const filePath = `${userId}/${fileName}`
 
       // Step 1: Upload the photograph.
       const { error: uploadError } = await supabase.storage
         .from('room-photos')
-        .upload(filePath, file, {
-          contentType: file.type,
+        .upload(filePath, photo, {
+          contentType: photo.type,
           upsert: false,
         })
 
