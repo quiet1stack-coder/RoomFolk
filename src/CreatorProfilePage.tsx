@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { supabase } from "./lib/supabase";
 import SafetyActions from "./safety/SafetyActions";
 
@@ -22,12 +23,14 @@ type CreatorProfilePageProps = {
   creatorId: string;
   onBlocked?: () => void;
   onBack?: () => void;
+  actions?: ReactNode;
 };
 
 export default function CreatorProfilePage({
   creatorId,
   onBlocked,
   onBack,
+  actions,
 }: CreatorProfilePageProps) {
   const [profile, setProfile] = useState<CreatorProfile | null>(null);
   const [rooms, setRooms] = useState<CreatorRoom[]>([]);
@@ -198,6 +201,8 @@ export default function CreatorProfilePage({
             <h1 style={{ margin: "8px 0" }}>
               {profile.username}
             </h1>
+
+            {actions}
 
             <p style={{ color: "#475569" }}>
               {profile.bio || "This creator has not added a biography yet."}
