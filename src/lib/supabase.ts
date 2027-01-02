@@ -1,4 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
+// Must load before the client below is created.
+import './emailLink'
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 if (!url || !key) throw new Error('Missing Supabase environment values')

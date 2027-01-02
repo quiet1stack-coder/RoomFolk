@@ -1,18 +1,41 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 
+import { emailLink } from "./lib/emailLink";
 import { explain, explainSignIn } from "./lib/errors";
+import {
+  currentEntry,
+  navigate,
+  restoreAddress,
+  scrollPositionOf,
+  useEntry,
+} from "./lib/router";
+import type { Route } from "./lib/router";
 import { supabase } from "./lib/supabase";
+import { useNewNotifications } from "./lib/useNewNotifications";
 import { useOnline } from "./lib/useOnline";
 
 import CreateRoomPost from "./CreateRoomPost";
+import Notifications from "./Notifications";
 import MyRooms from "./MyRooms";
 import Community from "./Community";
 import Followers from "./Followers";
 import EditCreatorProfile from "./EditCreatorProfile";
 import ErrorBoundary from "./ErrorBoundary";
+import PageNotFound from "./PageNotFound";
 import ProfileReminder from "./ProfileReminder";
+
+import ChangePassword from "./account/ChangePassword";
+import ForgotPassword from "./account/ForgotPassword";
+import PasswordForm from "./account/PasswordForm";
 
 import AdminReviewQueue from "./safety/AdminReviewQueue";
 import BlockedCreators from "./safety/BlockedCreators";
@@ -27,14 +50,27 @@ const DeveloperTools = import.meta.env.DEV
   ? lazy(() => import("./DeveloperTools"))
   : null;
 
-type Page =
-  | "home"
-  | "search"
-  | "create"
-  | "rooms"
-  | "profile"
-  | "review"
-  | "developer";
+type Page = Exclude<Route["page"], "room" | "creator" | "missing">;
+
+// What the browser's tab and history call each page.
+const pageTitles: Record<Route["page"], string> = {
+  home: "Community feed",
+  search: "Search",
+  room: "Room",
+  creator: "Creator",
+  create: "Create room",
+  rooms: "My rooms",
+  profile: "My profile",
+  notifications: "Notifications",
+  review: "Review reports",
+  developer: "Developer tools",
+  missing: "Page not found",
+};
+
+const communityPages = ["home", "search", "room", "creator"];
+
+// Survives a reload, so a reset can't be left half finished by accident.
+const resettingKey = "roomfolk-choosing-password";
 
 const navigation: {
   id: Page;
@@ -43,6 +79,7 @@ const navigation: {
 }[] = [
   { id: "home", label: "Home", icon: "🏠" },
   { id: "search", label: "Search", icon: "🔎" },
+  { id: "notifications", label: "Notifications", icon: "🔔" },
   { id: "create", label: "Create Room", icon: "➕" },
   { id: "rooms", label: "My Rooms", icon: "🛋️" },
   { id: "profile", label: "My Profile", icon: "👤" },
@@ -65,13 +102,45 @@ export default function App() {
   const [checkedSignIn, setCheckedSignIn] = useState(false);
   const online = useOnline();
   const isAdmin = useIsAdmin(user?.id);
+  const notifications = useNewNotifications(user?.id);
 
-  const [message, setMessage] = useState("");
+  const entry = useEntry();
+  const { page } = entry.route;
+
+  // A message belongs to the page it appeared on, and goes when you leave it.
+  const [message, setMessage] = useState({ text: "", entryKey: "" });
+
+  function say(text: string) {
+    setMessage({ text, entryKey: currentEntry().key });
+  }
+
   const [loading, setLoading] = useState(false);
 
-  const [page, setPage] = useState<Page>("home");
-  const [visit, setVisit] = useState(0);
-  const [followerId, setFollowerId] = useState<string | null>(null);
+  const [forgot, setForgot] = useState(false);
+  const [resetting, setResetting] = useState(
+    () => emailLink.isReset || sessionStorage.getItem(resettingKey) !== null
+  );
+
+  const content = useRef<HTMLDivElement>(null);
+  const shownKey = useRef(entry.key);
+
+  // Opening a page starts at its top, and Back returns to where you were.
+  useLayoutEffect(() => {
+    if (shownKey.current === entry.key) return;
+
+    shownKey.current = entry.key;
+    window.scrollTo(0, scrollPositionOf(entry.key));
+    content.current?.focus({ preventScroll: true });
+  }, [entry.key]);
+
+  useEffect(() => {
+    document.title = `${pageTitles[page]} | RoomFolk`;
+  }, [page]);
+
+  useEffect(() => {
+    if (resetting) sessionStorage.setItem(resettingKey, "yes");
+    else sessionStorage.removeItem(resettingKey);
+  }, [resetting]);
 
   const [roomsRefreshKey, setRoomsRefreshKey] = useState(0);
 
@@ -94,8 +163,24 @@ export default function App() {
         setUser(session?.user ?? null);
         setCheckedSignIn(true);
 
+        if (
+          event === "INITIAL_SESSION" &&
+          (emailLink.failed || (emailLink.isReset && !session))
+        ) {
+          restoreAddress();
+          setResetting(false);
+          say(
+            "That email link has expired or was already used. To reset your password, choose Forgot password and get a new link."
+          );
+        }
+
+        if (event === "SIGNED_OUT") {
+          setForgot(false);
+          setResetting(false);
+        }
+
         if (event === "SIGNED_OUT" && !leaving.current) {
-          setMessage(
+          say(
             "You have been signed out. Please sign in again to continue."
           );
         }
@@ -113,7 +198,7 @@ export default function App() {
     e.preventDefault();
 
     setLoading(true);
-    setMessage("");
+    say("");
 
     try {
       const { data, error } = await supabase.auth.signUp({
@@ -127,13 +212,13 @@ export default function App() {
 
       if (error) throw error;
 
-      setMessage(
+      say(
         data.session
           ? "Your account is ready. Welcome to RoomFolk!"
           : "Check your email for a link to confirm your account. If you already have an account, choose Sign In instead."
       );
     } catch (err) {
-      setMessage(explainSignIn("Your account could not be created.", err));
+      say(explainSignIn("Your account could not be created.", err));
     } finally {
       setLoading(false);
     }
@@ -141,7 +226,7 @@ export default function App() {
 
   async function signIn() {
     setLoading(true);
-    setMessage("");
+    say("");
 
     try {
       const { error } =
@@ -152,10 +237,11 @@ export default function App() {
 
       if (error) throw error;
 
-      setPage("home");
-      setMessage("Successfully signed in!");
+      // Whatever page the address names is what opens now.
+      setResetting(false);
+      say("Successfully signed in!");
     } catch (err) {
-      setMessage(explainSignIn("You could not be signed in.", err));
+      say(explainSignIn("You could not be signed in.", err));
     } finally {
       setLoading(false);
     }
@@ -163,7 +249,7 @@ export default function App() {
 
   async function signOut() {
     setLoading(true);
-    setMessage("");
+    say("");
     leaving.current = true;
 
     try {
@@ -172,31 +258,25 @@ export default function App() {
       if (error) throw error;
 
       setUser(null);
-      setPage("home");
+      navigate({ page: "home" });
       setEmail("");
       setPassword("");
-      setMessage("Successfully signed out.");
+      say("Successfully signed out.");
     } catch (err) {
-      setMessage(explain("You are still signed in.", err));
+      say(explain("You are still signed in.", err));
     } finally {
       leaving.current = false;
       setLoading(false);
     }
   }
 
-  function changePage(nextPage: Page) {
-    setPage(nextPage);
-    setVisit((current) => current + 1);
-    setFollowerId(null);
-    setMessage("");
-  }
-
   function renderPage() {
     switch (page) {
       case "home":
       case "search":
-        // A new key starts the page afresh, so choosing Home again shows the latest posts.
-        return <Community key={`${page}-${visit}`} page={page} />;
+      case "room":
+      case "creator":
+        return <Community entry={entry} />;
 
       case "create":
         return (
@@ -205,14 +285,14 @@ export default function App() {
 
             <ProfileReminder
               userId={user!.id}
-              onOpenProfile={() => changePage("profile")}
+              onOpenProfile={() => navigate({ page: "profile" })}
             />
 
             <CreateRoomPost
               onRoomCreated={(warning) => {
                 setRoomsRefreshKey((current) => current + 1);
-                setMessage(warning || "Room created successfully.");
-                setPage("rooms");
+                navigate({ page: "rooms" });
+                say(warning || "Room created successfully.");
               }}
             />
           </section>
@@ -227,52 +307,49 @@ export default function App() {
 
             <ProfileReminder
               userId={user!.id}
-              onOpenProfile={() => changePage("profile")}
+              onOpenProfile={() => navigate({ page: "profile" })}
             />
 
             <MyRooms refreshKey={roomsRefreshKey} />
           </section>
         );
 
-      case "profile":
-        // A follower's page opens on top, and Back returns to My Profile.
-        if (followerId) {
-          return (
-            <Community
-              page="home"
-              startCreatorId={followerId}
-              onLeave={() => setFollowerId(null)}
-            />
-          );
-        }
+      case "notifications":
+        return (
+          <Notifications key={entry.key} onSeen={notifications.refresh} />
+        );
 
+      case "profile":
         return (
           <section>
             <EditCreatorProfile />
-            <Followers userId={user!.id} onOpenCreator={setFollowerId} />
+            <Followers userId={user!.id} />
             <BlockedCreators />
+            <ChangePassword email={user!.email ?? ""} />
             <DeleteAccount
               onDeleted={() => {
                 leaving.current = true;
-                setPage("home");
-                setMessage("Your account has been deleted.");
+                navigate({ page: "home" });
+                say("Your account has been deleted.");
               }}
             />
           </section>
         );
 
       case "review":
-        return isAdmin ? <AdminReviewQueue /> : null;
+        return isAdmin ? <AdminReviewQueue /> : <PageNotFound />;
 
       case "developer":
         return DeveloperTools ? (
           <Suspense fallback={<p>Loading developer tools...</p>}>
             <DeveloperTools />
           </Suspense>
-        ) : null;
+        ) : (
+          <PageNotFound />
+        );
 
       default:
-        return null;
+        return <PageNotFound />;
     }
   }
 
@@ -406,6 +483,10 @@ export default function App() {
             color: #64748b;
           }
 
+          .rf-panel:focus {
+            outline: none;
+          }
+
           .rf-login {
             max-width: 450px;
             margin: 50px auto;
@@ -505,7 +586,20 @@ export default function App() {
         </p>
       )}
 
-      {!checkedSignIn ? (
+      {checkedSignIn && user && resetting ? (
+        <div className="rf-login">
+          <h2>Choose a new password</h2>
+
+          <PasswordForm
+            email={user.email ?? ""}
+            askCurrent={false}
+            onSaved={() => {
+              setResetting(false);
+              say("Your new password is saved, and you're signed in.");
+            }}
+          />
+        </div>
+      ) : !checkedSignIn ? (
         <p className="rf-status">Loading RoomFolk...</p>
       ) : user ? (
         <>
@@ -521,9 +615,17 @@ export default function App() {
                   aria-current={
                     page === item.id ? "page" : undefined
                   }
-                  onClick={() => changePage(item.id)}
+                  onClick={() => navigate({ page: item.id })}
                 >
                   {item.icon} {item.label}
+                  {item.id === "notifications" && notifications.count > 0 && (
+                    <>
+                      {" "}
+                      <span className="rf-count">
+                        {notifications.count} new
+                      </span>
+                    </>
+                  )}
                 </button>
               ))}
 
@@ -534,7 +636,7 @@ export default function App() {
                     page === "review" ? "active" : ""
                   }`}
                   aria-current={page === "review" ? "page" : undefined}
-                  onClick={() => changePage("review")}
+                  onClick={() => navigate({ page: "review" })}
                 >
                   🚩 Review Reports
                 </button>
@@ -545,15 +647,24 @@ export default function App() {
           <div className="rf-content">
             <SuspensionNotice userId={user.id} />
 
-            <div className="rf-panel">
-              <ErrorBoundary key={page}>
+            <div className="rf-panel" ref={content} tabIndex={-1}>
+              <ErrorBoundary
+                // The browsing pages share one key, so Back finds them as they were.
+                key={communityPages.includes(page) ? "community" : entry.key}
+              >
                 {renderPage()}
               </ErrorBoundary>
             </div>
           </div>
         </>
+      ) : forgot ? (
+        <ForgotPassword startEmail={email} onBack={() => setForgot(false)} />
       ) : (
         <div className="rf-login">
+          {page !== "home" && (
+            <p>Please sign in to open this page.</p>
+          )}
+
           <h2>Create an Account</h2>
 
           <form onSubmit={(e) => void signUp(e)}>
@@ -607,13 +718,26 @@ export default function App() {
             >
               Sign In
             </button>
+
+            <p>
+              <button
+                type="button"
+                className="rf-link-button"
+                onClick={() => {
+                  setForgot(true);
+                  say("");
+                }}
+              >
+                Forgot password?
+              </button>
+            </p>
           </form>
         </div>
       )}
 
-      {message && (
+      {message.text && message.entryKey === entry.key && (
         <p className="rf-status" role="status">
-          {message}
+          {message.text}
         </p>
       )}
 

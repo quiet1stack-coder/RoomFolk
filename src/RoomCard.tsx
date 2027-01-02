@@ -1,8 +1,11 @@
 import { useState } from "react";
 
+import { linkTo } from "./lib/router";
 import { validProductUrl } from "./lib/rooms";
 import type { Room } from "./lib/rooms";
 import type { Links } from "./lib/useLinks";
+import Avatar from "./Avatar";
+import LikeButton from "./LikeButton";
 import LinkButton from "./LinkButton";
 import RoomComments from "./RoomComments";
 import RoomGallery from "./RoomGallery";
@@ -11,7 +14,6 @@ import SafetyActions from "./safety/SafetyActions";
 type RoomCardProps = {
   room: Room;
   saves: Links;
-  onOpenCreator: (creatorId: string) => void;
   onBlocked: () => void;
 };
 
@@ -19,7 +21,6 @@ type RoomCardProps = {
 export default function RoomCard({
   room,
   saves,
-  onOpenCreator,
   onBlocked,
 }: RoomCardProps) {
   const [selectedTagId, setSelectedTagId] = useState<string | null>(null);
@@ -32,19 +33,16 @@ export default function RoomCard({
     <article className="rf-card" aria-label={room.title}>
       <header className="rf-card-header">
         <div className="rf-author">
-          <span className="rf-avatar" aria-hidden="true">
-            {(room.creatorName ?? "R").charAt(0).toUpperCase()}
-          </span>
+          <Avatar path={room.creatorAvatar} name={room.creatorName} />
 
           <span>
             <span className="rf-muted">Posted by </span>
-            <button
-              type="button"
+            <a
               className="rf-name-button"
-              onClick={() => onOpenCreator(room.owner_id)}
+              href={linkTo({ page: "creator", id: room.owner_id })}
             >
               {room.creatorName ?? "RoomFolk Creator"}
-            </button>
+            </a>
           </span>
         </div>
 
@@ -58,7 +56,14 @@ export default function RoomCard({
       />
 
       <div className="rf-card-body">
-        <h3>{room.title}</h3>
+        <h3>
+          <a
+            className="rf-title-link"
+            href={linkTo({ page: "room", id: room.id })}
+          >
+            {room.title}
+          </a>
+        </h3>
 
         {room.product_tags.length > 0 && (
           <>
@@ -81,19 +86,27 @@ export default function RoomCard({
           </>
         )}
 
-        <LinkButton
-          links={saves}
-          id={room.id}
-          kind="save"
-          name={room.title}
-        />
+        <div className="rf-card-actions">
+          <LikeButton
+            roomId={room.id}
+            roomOwnerId={room.owner_id}
+            roomTitle={room.title}
+            count={room.like_count}
+          />
+
+          <LinkButton
+            links={saves}
+            id={room.id}
+            kind="save"
+            name={room.title}
+          />
+        </div>
 
         <RoomComments
           roomId={room.id}
           roomOwnerId={room.owner_id}
           roomTitle={room.title}
           currentUserId={saves.userId}
-          onOpenCreator={onOpenCreator}
         />
 
         <SafetyActions
