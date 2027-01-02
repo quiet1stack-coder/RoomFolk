@@ -1,28 +1,17 @@
-import { useEffect, useState } from 'react'
-import type { ChangeEvent, FormEvent } from 'react'
+import { useState } from 'react'
+import type { FormEvent } from 'react'
 import { explain, PlainError } from './lib/errors'
 import { ROOM_CATEGORIES } from './lib/roomCategories'
-import {
-  PHOTO_TYPES,
-  photoProblem,
-  removeOldPhotos,
-  removeUnusedPhoto,
-  uploadRoomPhoto,
-} from './lib/roomPhotos'
-import { signedInUserId } from './lib/signedInUserId'
 import { supabase } from './lib/supabase'
 import type { Room } from './MyRooms'
 
 type EditRoomProps = {
   room: Room
+  disabled: boolean
   onSaving: (saving: boolean) => void
-  // checkMarkers: the photo changed under existing furniture markers.
-  onSaved: (room: Room, checkMarkers: boolean) => void
+  onSaved: (details: Pick<Room, 'title' | 'category'>) => void
   onCancel: () => void
 }
-
-const ROOM_COLUMNS =
-  'id, owner_id, title, category, photo_path, is_public, created_at'
 
 // Early rooms were saved as "living room", and the list has "Living Room".
 function listedCategory(category: string): string {
@@ -33,62 +22,21 @@ function listedCategory(category: string): string {
   )
 }
 
+// A room's title and category. Its photos are in EditPhotos.
 export default function EditRoom({
   room,
+  disabled,
   onSaving,
   onSaved,
   onCancel,
 }: EditRoomProps) {
   const [title, setTitle] = useState(room.title)
   const [category, setCategory] = useState(listedCategory(room.category))
-  const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null)
-  const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-
-  // Until the count arrives, assume there are markers to check.
-  const [hasTags, setHasTags] = useState(true)
 
   const categories = ROOM_CATEGORIES.includes(category)
     ? ROOM_CATEGORIES
     : [category, ...ROOM_CATEGORIES]
-
-  useEffect(() => {
-    let active = true
-
-    void supabase
-      .from('product_tags')
-      .select('id')
-      .eq('room_id', room.id)
-      .limit(1)
-      .then(({ data }) => {
-        if (active && data) setHasTags(data.length > 0)
-      })
-
-    return () => {
-      active = false
-    }
-  }, [room.id])
-
-  useEffect(() => {
-    return () => {
-      if (photo) URL.revokeObjectURL(photo.url)
-    }
-  }, [photo])
-
-  function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    const problem = file ? photoProblem(file) : null
-
-    setError(problem ?? '')
-
-    if (!file || problem) {
-      event.target.value = ''
-      setPhoto(null)
-      return
-    }
-
-    setPhoto({ file, url: URL.createObjectURL(file) })
-  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -100,33 +48,15 @@ export default function EditRoom({
       return
     }
 
-    setSaving(true)
     onSaving(true)
     setError('')
 
-    const checkMarkers = photo !== null && hasTags
-    let uploadedPath: string | null = null
-
     try {
-      const changes: Partial<Room> = { title: cleanTitle, category }
-
-      if (photo) {
-        uploadedPath = await uploadRoomPhoto(
-          await signedInUserId(),
-          photo.file
-        )
-        changes.photo_path = uploadedPath
-
-        // Markers keep their place on the photo, which may now be wrong, so
-        // nobody else sees the room until its owner has checked them.
-        if (checkMarkers) changes.is_public = false
-      }
-
       const { data, error: saveError } = await supabase
         .from('rooms')
-        .update(changes)
+        .update({ title: cleanTitle, category })
         .eq('id', room.id)
-        .select(ROOM_COLUMNS)
+        .select('title, category')
         .maybeSingle()
 
       if (saveError) throw saveError
@@ -137,43 +67,10 @@ export default function EditRoom({
         )
       }
 
-      // The room has its new photo, so the old one can go. This can finish later.
-      if (uploadedPath) void removeOldPhotos()
-
-      onSaved(data, checkMarkers)
+      onSaved(data)
     } catch (err) {
-      const text = explain('Your changes could not be saved.', err)
-
-      if (!uploadedPath) {
-        setError(text)
-        return
-      }
-
-      // A dropped connection can lose the reply after the change was saved, so
-      // look before removing the new photograph.
-      const { data: current, error: checkError } = await supabase
-        .from('rooms')
-        .select(ROOM_COLUMNS)
-        .eq('id', room.id)
-        .maybeSingle()
-
-      if (current?.photo_path === uploadedPath) {
-        void removeOldPhotos()
-        onSaved(current, checkMarkers)
-        return
-      }
-
-      if (checkError) {
-        setError(
-          `${text} Choose Refresh Rooms first, in case they were saved after all.`
-        )
-        return
-      }
-
-      await removeUnusedPhoto(uploadedPath)
-      setError(text)
+      setError(explain('Your changes could not be saved.', err))
     } finally {
-      setSaving(false)
       onSaving(false)
     }
   }
@@ -192,7 +89,7 @@ export default function EditRoom({
         minLength={3}
         maxLength={100}
         required
-        disabled={saving}
+        disabled={disabled}
       />
 
       <label htmlFor={id('category')}>Category</label>
@@ -201,7 +98,7 @@ export default function EditRoom({
         id={id('category')}
         value={category}
         onChange={(event) => setCategory(event.target.value)}
-        disabled={saving}
+        disabled={disabled}
       >
         {categories.map((option) => (
           <option key={option} value={option}>
@@ -209,30 +106,6 @@ export default function EditRoom({
           </option>
         ))}
       </select>
-
-      <label htmlFor={id('photo')}>
-        {room.photo_path ? 'Replace the photograph (optional)' : 'Photograph'}
-      </label>
-
-      <input
-        id={id('photo')}
-        type="file"
-        accept={PHOTO_TYPES.join(',')}
-        onChange={choosePhoto}
-        disabled={saving}
-      />
-
-      {photo && <img src={photo.url} alt="Your new photograph" />}
-
-      {photo && hasTags && (
-        <p role="status">
-          Your furniture tags will be kept, but their markers may not match
-          the new photograph.{' '}
-          {room.is_public
-            ? 'The room will become private so you can check them, and you can publish it again when they look right.'
-            : 'You can check them straight after saving.'}
-        </p>
-      )}
 
       {error && (
         <p role="alert" className="rf-error">
@@ -244,16 +117,16 @@ export default function EditRoom({
         <button
           type="submit"
           className="rf-primary-button"
-          disabled={saving}
+          disabled={disabled}
         >
-          {saving ? 'Saving...' : 'Save Changes'}
+          {disabled ? 'Saving...' : 'Save Changes'}
         </button>
 
         <button
           type="button"
           className="rf-secondary-button"
           onClick={onCancel}
-          disabled={saving}
+          disabled={disabled}
         >
           Cancel
         </button>

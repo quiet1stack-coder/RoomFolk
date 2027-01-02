@@ -57,7 +57,7 @@ export default function DeleteRoom({
     try {
       await deleteRoom(room.id)
 
-      // The room is gone, so its photo can go too. This can finish later.
+      // The room is gone, so its photos can go too. This can finish later.
       void removeOldPhotos()
 
       onDeleted()
@@ -95,7 +95,7 @@ export default function DeleteRoom({
         </h2>
 
         <p>
-          This permanently deletes the room with its photograph, furniture
+          This permanently deletes the room with its photographs, furniture
           tags and comments. It can’t be undone.
         </p>
 

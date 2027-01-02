@@ -432,7 +432,7 @@ a.rf-shop-item:hover {
 /* My Rooms */
 .rf-room-actions {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
   gap: 10px;
   margin-top: 12px;
 }
@@ -475,4 +475,54 @@ a.rf-shop-item:hover {
 
 .rf-saved-notice:not(:empty) {
   margin: 14px 0;
+}
+
+.rf-edit-photo {
+  padding: 14px 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.rf-edit-photo:last-child {
+  border-bottom: none;
+}
+
+.rf-edit-photo > p:first-child {
+  margin: 0 0 8px;
+}
+
+.rf-edit-photo input[hidden] {
+  display: none;
+}
+
+.rf-photo-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rf-photo-count {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  padding: 7px 12px;
+  border-radius: 20px;
+  background: rgb(15 23 42 / 0.8);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* A post with several photos */
+.rf-gallery {
+  touch-action: pan-y pinch-zoom;
+}
+
+.rf-gallery-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px 0;
+  color: #475569;
+  font-size: 14px;
 }
