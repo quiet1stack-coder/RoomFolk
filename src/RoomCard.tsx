@@ -34,16 +34,22 @@ export default function RoomCard({
   return (
     <article className="rf-card" aria-label={room.title}>
       <header className="rf-card-header">
-        <button
-          type="button"
-          className="rf-name-button"
-          onClick={() => onOpenCreator(room.owner_id)}
-        >
+        <div className="rf-author">
           <span className="rf-avatar" aria-hidden="true">
             {(room.creatorName ?? "R").charAt(0).toUpperCase()}
           </span>
-          {room.creatorName ?? "RoomFolk Creator"}
-        </button>
+
+          <span>
+            <span className="rf-muted">Posted by </span>
+            <button
+              type="button"
+              className="rf-name-button"
+              onClick={() => onOpenCreator(room.owner_id)}
+            >
+              {room.creatorName ?? "RoomFolk Creator"}
+            </button>
+          </span>
+        </div>
 
         <span className="rf-muted">{room.category}</span>
       </header>

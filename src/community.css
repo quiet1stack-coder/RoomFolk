@@ -79,6 +79,12 @@
   font-size: 15px;
 }
 
+.rf-author {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .rf-name-button {
   display: inline-flex;
   align-items: center;
@@ -86,7 +92,7 @@
   padding: 4px 0;
   border: none;
   background: transparent;
-  color: #0f172a;
+  color: #1d4ed8;
   font: inherit;
   font-weight: 700;
   text-align: left;
