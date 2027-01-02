@@ -4,6 +4,7 @@ import { linkTo } from "./lib/router";
 import { validProductUrl } from "./lib/rooms";
 import type { Room } from "./lib/rooms";
 import type { Links } from "./lib/useLinks";
+import LikeButton from "./LikeButton";
 import LinkButton from "./LinkButton";
 import RoomComments from "./RoomComments";
 import RoomPhoto from "./RoomPhoto";
@@ -102,12 +103,21 @@ export default function RoomCard({
           </>
         )}
 
-        <LinkButton
-          links={saves}
-          id={room.id}
-          kind="save"
-          name={room.title}
-        />
+        <div className="rf-card-actions">
+          <LikeButton
+            roomId={room.id}
+            roomOwnerId={room.owner_id}
+            roomTitle={room.title}
+            count={room.like_count}
+          />
+
+          <LinkButton
+            links={saves}
+            id={room.id}
+            kind="save"
+            name={room.title}
+          />
+        </div>
 
         <RoomComments
           roomId={room.id}

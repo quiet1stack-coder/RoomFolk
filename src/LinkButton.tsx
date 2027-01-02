@@ -38,7 +38,6 @@ export default function LinkButton({
       onClick={() => void links.toggle(id)}
       disabled={busy}
       style={{
-        marginTop: kind === "save" ? "10px" : 0,
         padding: "9px 16px",
         borderRadius: "9px",
         border: "1px solid #2563eb",

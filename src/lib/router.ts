@@ -10,6 +10,7 @@ const sectionIds = [
   "create",
   "rooms",
   "profile",
+  "notifications",
   "review",
   "developer",
 ] as const;

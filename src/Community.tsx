@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { LikesContext } from "./lib/likes";
 import { goBack } from "./lib/router";
 import type { Entry } from "./lib/router";
 import { useLinks } from "./lib/useLinks";
@@ -28,6 +29,7 @@ export default function Community({ entry }: { entry: Entry }) {
   const [blocks, setBlocks] = useState(0);
 
   const saves = useLinks("saved_rooms", "saved rooms");
+  const likes = useLinks("room_likes", "likes");
   const follows = useLinks("follows", "follows");
 
   const pages = keepPage(kept, entry);
@@ -85,7 +87,7 @@ export default function Community({ entry }: { entry: Entry }) {
 
   return (
     <div className="rf-community">
-      {[saves, follows].map(
+      {[saves, likes, follows].map(
         ({ error, ready, reload }) =>
           error &&
           (ready ? (
@@ -99,7 +101,9 @@ export default function Community({ entry }: { entry: Entry }) {
 
       {pages.map((page) => (
         <div key={`${blocks}-${page.key}`} hidden={page.key !== entry.key}>
-          <ErrorBoundary>{renderPage(page)}</ErrorBoundary>
+          <ErrorBoundary>
+            <LikesContext value={likes}>{renderPage(page)}</LikesContext>
+          </ErrorBoundary>
         </div>
       ))}
     </div>
