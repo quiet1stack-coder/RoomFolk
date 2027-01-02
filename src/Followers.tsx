@@ -1,17 +1,13 @@
 import { useEffect, useState } from "react";
 
 import { explain } from "./lib/errors";
+import { linkTo } from "./lib/router";
 import { supabase } from "./lib/supabase";
 import Avatar from "./Avatar";
 import LoadError from "./LoadError";
 import "./community.css";
 
 const limit = 100;
-
-type FollowersProps = {
-  userId: string;
-  onOpenCreator: (creatorId: string) => void;
-};
 
 type Follower = {
   id: string;
@@ -21,10 +17,7 @@ type Follower = {
 
 // The people who follow you, newest first. The database shows this list only
 // to you, never to other people.
-export default function Followers({
-  userId,
-  onOpenCreator,
-}: FollowersProps) {
+export default function Followers({ userId }: { userId: string }) {
   const [followers, setFollowers] = useState<Follower[] | null>(null);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState("");
@@ -103,17 +96,16 @@ export default function Followers({
           {followers.map((follower) => (
             <li key={follower.id}>
               {follower.username ? (
-                <button
-                  type="button"
+                <a
                   className="rf-name-button"
-                  onClick={() => onOpenCreator(follower.id)}
+                  href={linkTo({ page: "creator", id: follower.id })}
                 >
                   <Avatar
                     path={follower.avatar_path}
                     name={follower.username}
                   />
                   {follower.username}
-                </button>
+                </a>
               ) : (
                 "RoomFolk member"
               )}

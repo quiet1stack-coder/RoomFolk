@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { explain } from "./lib/errors";
+import { linkTo } from "./lib/router";
 import { supabase } from "./lib/supabase";
 import type { Creator } from "./lib/rooms";
 import type { Links } from "./lib/useLinks";
@@ -8,19 +9,11 @@ import Avatar from "./Avatar";
 import LinkButton from "./LinkButton";
 import LoadError from "./LoadError";
 
-type FollowedCreatorsProps = {
-  follows: Links;
-  onOpenCreator: (creatorId: string) => void;
-};
-
 type FollowedCreator = Pick<Creator, "id" | "username" | "avatar_path">;
 
 // Lists everyone you follow, including creators with no published rooms,
 // so you can always unfollow them.
-export default function FollowedCreators({
-  follows,
-  onOpenCreator,
-}: FollowedCreatorsProps) {
+export default function FollowedCreators({ follows }: { follows: Links }) {
   const [creators, setCreators] = useState<FollowedCreator[]>([]);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -93,22 +86,18 @@ export default function FollowedCreators({
           >
             <Avatar path={creator.avatar_path} name={creator.username} />
 
-            <button
-              type="button"
-              onClick={() => onOpenCreator(creator.id)}
+            <a
+              href={linkTo({ page: "creator", id: creator.id })}
               style={{
-                border: "none",
-                background: "transparent",
                 color: "#1d4ed8",
                 fontWeight: 700,
                 fontSize: "15px",
-                cursor: "pointer",
                 textDecoration: "underline",
                 overflowWrap: "anywhere",
               }}
             >
               {creator.username}
-            </button>
+            </a>
 
             <LinkButton
               links={follows}

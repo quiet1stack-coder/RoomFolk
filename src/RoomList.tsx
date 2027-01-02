@@ -15,7 +15,6 @@ type RoomListProps = {
   // "feed" is one wide column of posts; "grid" fits several side by side.
   layout: "feed" | "grid";
   isHidden?: (room: Room) => boolean;
-  onOpenCreator: (creatorId: string) => void;
   onBlocked: () => void;
 };
 
@@ -31,7 +30,6 @@ function List({
   empty,
   layout,
   isHidden,
-  onOpenCreator,
   onBlocked,
 }: RoomListProps) {
   const [fixedSource] = useState(source);
@@ -97,7 +95,6 @@ function List({
             key={room.id}
             room={room}
             saves={saves}
-            onOpenCreator={onOpenCreator}
             onBlocked={onBlocked}
           />
         ))}

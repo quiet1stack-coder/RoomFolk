@@ -24,6 +24,9 @@ type Report = {
   room_hidden: boolean | null;
   reported_username: string | null;
   reporter_username: string | null;
+  // What the owner changed after the report was sent.
+  current_title: string | null;
+  photo_replaced: boolean;
 };
 
 type Decision = "dismiss" | "hide_room" | "restore_room";
@@ -192,6 +195,20 @@ export default function AdminReviewQueue() {
             <p>
               <strong>Room is now:</strong> {roomState(report)}
             </p>
+
+            {report.current_title &&
+              report.current_title !== report.room_title && (
+                <p>
+                  <strong>Title is now:</strong> {report.current_title}
+                </p>
+              )}
+
+            {report.photo_replaced && (
+              <p>
+                <strong>Photo:</strong> replaced since this report. The reported
+                photo is shown here.
+              </p>
+            )}
 
             {report.status !== "open" && (
               <p>

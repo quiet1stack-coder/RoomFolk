@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 
 import { explain, PlainError } from "./lib/errors";
+import { linkTo } from "./lib/router";
 import { supabase } from "./lib/supabase";
 import Avatar from "./Avatar";
 import LoadError from "./LoadError";
@@ -22,7 +23,6 @@ type RoomCommentsProps = {
   roomOwnerId: string;
   roomTitle: string;
   currentUserId: string | null;
-  onOpenCreator?: (creatorId: string) => void;
 };
 
 const maxLength = 1000;
@@ -56,7 +56,6 @@ export default function RoomComments({
   roomOwnerId,
   roomTitle,
   currentUserId,
-  onOpenCreator,
 }: RoomCommentsProps) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
@@ -80,7 +79,6 @@ export default function RoomComments({
             roomId={roomId}
             roomOwnerId={roomOwnerId}
             currentUserId={currentUserId}
-            onOpenCreator={onOpenCreator}
           />
         )}
       </div>
@@ -92,7 +90,6 @@ function CommentPanel({
   roomId,
   roomOwnerId,
   currentUserId,
-  onOpenCreator,
 }: Omit<RoomCommentsProps, "roomTitle">) {
   const [comments, setComments] = useState<RoomComment[]>([]);
   const [authors, setAuthors] = useState<Record<string, Author>>({});
@@ -360,17 +357,16 @@ function CommentPanel({
                   name={author?.username}
                   size={28}
                 />{" "}
-                {author?.username && onOpenCreator ? (
-                  <button
-                    type="button"
+                {author ? (
+                  <a
                     className="rf-name-button"
-                    onClick={() => onOpenCreator(comment.author_id)}
+                    href={linkTo({ page: "creator", id: comment.author_id })}
                   >
-                    {author?.username}
-                  </button>
+                    {author.username}
+                  </a>
                 ) : (
                   <strong style={{ color: "#0f172a" }}>
-                    {author?.username ?? "RoomFolk member"}
+                    RoomFolk member
                   </strong>
                 )}{" "}
                 <time dateTime={comment.created_at}>

@@ -3,31 +3,33 @@ import { useEffect, useState } from "react";
 import { explain } from "./lib/errors";
 import { ROOM_CATEGORIES } from "./lib/roomCategories";
 import { searchCreators, searchItems } from "./lib/rooms";
-import type { Creator, ItemResult, Room } from "./lib/rooms";
+import type { Creator, ItemResult } from "./lib/rooms";
+import { linkTo, navigate, updateAddress } from "./lib/router";
 import type { Links } from "./lib/useLinks";
 import Avatar from "./Avatar";
 import LoadError from "./LoadError";
-import RoomCard, { ShopLink } from "./RoomCard";
+import { ShopLink } from "./RoomCard";
 import RoomList from "./RoomList";
 
 const maxLength = 100;
 const minLength = 2;
 
 type SearchPageProps = {
+  pageKey: string;
+  startText: string;
   saves: Links;
-  onOpenCreator: (creatorId: string) => void;
   onBlocked: () => void;
 };
 
 // Finds creators, furniture and rooms from one search box.
 export default function SearchPage({
+  pageKey,
+  startText,
   saves,
-  onOpenCreator,
   onBlocked,
 }: SearchPageProps) {
-  const [text, setText] = useState("");
-  const [query, setQuery] = useState("");
-  const [openRoom, setOpenRoom] = useState<Room | null>(null);
+  const [text, setText] = useState(startText);
+  const [query, setQuery] = useState(() => cleanSearch(startText));
 
   // Search shortly after typing stops, not on every letter.
   useEffect(() => {
@@ -36,100 +38,73 @@ export default function SearchPage({
     return () => window.clearTimeout(timer);
   }, [text]);
 
-  function searchNow(value: string) {
-    setText(value);
-    setQuery(cleanSearch(value));
-  }
+  // Keeps the address up to date, so this search can be shared or returned to.
+  useEffect(() => {
+    updateAddress(pageKey, { page: "search", text: query });
+  }, [pageKey, query]);
 
   return (
     <section>
-      {openRoom && (
-        <>
-          <button
-            type="button"
-            className="rf-secondary-button"
-            onClick={() => setOpenRoom(null)}
-          >
-            ← Back to results
-          </button>
+      <h2>Search</h2>
 
-          <div className="rf-room-feed">
-            <RoomCard
-              room={openRoom}
-              saves={saves}
-              onOpenCreator={onOpenCreator}
-              onBlocked={onBlocked}
-            />
-          </div>
+      <form
+        role="search"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setQuery(cleanSearch(text));
+        }}
+      >
+        <input
+          className="rf-input"
+          type="search"
+          aria-label="Search creators, categories, rooms and furniture"
+          placeholder="Try a creator, a category, or an idea like green sofa"
+          value={text}
+          maxLength={maxLength}
+          autoComplete="off"
+          onChange={(event) => setText(event.target.value)}
+        />
+      </form>
+
+      <div
+        className="rf-chips"
+        role="group"
+        aria-label="Search a category"
+      >
+        {ROOM_CATEGORIES.filter((name) => name !== "Other").map((name) => (
+          <button
+            key={name}
+            type="button"
+            className={`rf-nav-button ${query === name ? "active" : ""}`}
+            aria-pressed={query === name}
+            onClick={() =>
+              navigate({ page: "search", text: query === name ? "" : name })
+            }
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+
+      {query.length < minLength ? (
+        <p className="rf-muted">
+          Search by creator, category, room or furniture.
+        </p>
+      ) : (
+        <>
+          <CreatorAndItemResults key={query} query={query} />
+
+          <h3 className="rf-results-title">Rooms</h3>
+
+          <RoomList
+            source={{ kind: "search", text: query }}
+            saves={saves}
+            empty={`No rooms match "${query}".`}
+            layout="grid"
+            onBlocked={onBlocked}
+          />
         </>
       )}
-
-      <div hidden={openRoom !== null}>
-        <h2>Search</h2>
-
-        <form
-          role="search"
-          onSubmit={(event) => {
-            event.preventDefault();
-            searchNow(text);
-          }}
-        >
-          <input
-            className="rf-input"
-            type="search"
-            aria-label="Search creators, categories, rooms and furniture"
-            placeholder="Try a creator, a category, or an idea like green sofa"
-            value={text}
-            maxLength={maxLength}
-            autoComplete="off"
-            onChange={(event) => setText(event.target.value)}
-          />
-        </form>
-
-        <div
-          className="rf-chips"
-          role="group"
-          aria-label="Search a category"
-        >
-          {ROOM_CATEGORIES.filter((name) => name !== "Other").map((name) => (
-            <button
-              key={name}
-              type="button"
-              className={`rf-nav-button ${query === name ? "active" : ""}`}
-              aria-pressed={query === name}
-              onClick={() => searchNow(query === name ? "" : name)}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-
-        {query.length < minLength ? (
-          <p className="rf-muted">
-            Search by creator, category, room or furniture.
-          </p>
-        ) : (
-          <>
-            <CreatorAndItemResults
-              key={query}
-              query={query}
-              onOpenCreator={onOpenCreator}
-              onOpenRoom={setOpenRoom}
-            />
-
-            <h3 className="rf-results-title">Rooms</h3>
-
-            <RoomList
-              source={{ kind: "search", text: query }}
-              saves={saves}
-              empty={`No rooms match "${query}".`}
-              layout="grid"
-              onOpenCreator={onOpenCreator}
-              onBlocked={onBlocked}
-            />
-          </>
-        )}
-      </div>
     </section>
   );
 }
@@ -139,15 +114,7 @@ function cleanSearch(text: string): string {
   return text.replaceAll("\0", "").trim().slice(0, maxLength);
 }
 
-function CreatorAndItemResults({
-  query,
-  onOpenCreator,
-  onOpenRoom,
-}: {
-  query: string;
-  onOpenCreator: (creatorId: string) => void;
-  onOpenRoom: (room: Room) => void;
-}) {
+function CreatorAndItemResults({ query }: { query: string }) {
   const [creators, setCreators] = useState<Creator[]>([]);
   const [items, setItems] = useState<ItemResult[]>([]);
   const [error, setError] = useState("");
@@ -195,14 +162,13 @@ function CreatorAndItemResults({
           <ul className="rf-results">
             {creators.map((creator) => (
               <li key={creator.id}>
-                <button
-                  type="button"
+                <a
                   className="rf-name-button"
-                  onClick={() => onOpenCreator(creator.id)}
+                  href={linkTo({ page: "creator", id: creator.id })}
                 >
                   <Avatar path={creator.avatar_path} name={creator.username} />
                   {creator.username}
-                </button>
+                </a>
 
                 {creator.bio && <p className="rf-muted">{creator.bio}</p>}
               </li>
@@ -224,23 +190,21 @@ function CreatorAndItemResults({
                   url={item.product_url}
                 />
 
-                <button
-                  type="button"
+                <a
                   className="rf-link-button"
-                  onClick={() => onOpenRoom(item.room)}
+                  href={linkTo({ page: "room", id: item.room.id })}
                 >
                   See it in {item.room.title}
-                </button>
+                </a>
 
                 <p>
                   <span className="rf-muted">Posted by </span>
-                  <button
-                    type="button"
+                  <a
                     className="rf-name-button"
-                    onClick={() => onOpenCreator(item.room.owner_id)}
+                    href={linkTo({ page: "creator", id: item.room.owner_id })}
                   >
                     {item.room.creatorName ?? "RoomFolk Creator"}
-                  </button>
+                  </a>
                 </p>
               </li>
             ))}
