@@ -1,26 +1,19 @@
 import { useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
-import { explain, PlainError } from './lib/errors'
+import { explain } from './lib/errors'
 import { signedInUserId } from './lib/signedInUserId'
 import { supabase } from './lib/supabase'
-import { preparePhoto } from './lib/preparePhoto'
+import {
+  PHOTO_TYPES,
+  photoProblem,
+  removeUnusedPhoto,
+  uploadRoomPhoto,
+} from './lib/roomPhotos'
 import { ROOM_CATEGORIES } from './lib/roomCategories'
 
 type CreateRoomPostProps = {
   onRoomCreated?: () => void
 }
-
-// Phone photos are often over 5 MB. They are made much smaller before upload.
-const MAX_ORIGINAL_SIZE = 25 * 1024 * 1024
-
-// Supabase refuses anything larger than this.
-const MAX_UPLOAD_SIZE = 5 * 1024 * 1024
-
-const ALLOWED_TYPES = [
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-]
 
 export default function CreateRoomPost({
   onRoomCreated,
@@ -68,13 +61,10 @@ export default function CreateRoomPost({
       return
     }
 
-    if (!ALLOWED_TYPES.includes(file.type)) {
-      setMessage('Only JPEG, PNG, and WebP images are allowed.')
-      return
-    }
+    const problem = photoProblem(file)
 
-    if (file.size > MAX_ORIGINAL_SIZE) {
-      setMessage('The photograph must be 25 MB or smaller.')
+    if (problem) {
+      setMessage(problem)
       return
     }
 
@@ -86,31 +76,8 @@ export default function CreateRoomPost({
     try {
       const userId = await signedInUserId()
 
-      // Remove hidden details, such as GPS position, before uploading.
-      const photo = await preparePhoto(file)
-
-      if (photo.size > MAX_UPLOAD_SIZE) {
-        throw new PlainError(
-          'This photograph is too detailed to upload. Please try another one.'
-        )
-      }
-
-      const fileName = `${crypto.randomUUID()}.jpg`
-      const filePath = `${userId}/${fileName}`
-
       // Step 1: Upload the photograph.
-      const { error: uploadError } = await supabase.storage
-        .from('room-photos')
-        .upload(filePath, photo, {
-          contentType: photo.type,
-          upsert: false,
-        })
-
-      if (uploadError) {
-        throw uploadError
-      }
-
-      uploadedPath = filePath
+      uploadedPath = await uploadRoomPhoto(userId, file)
 
       // Step 2: Save the room database record.
       const { error: databaseError } = await supabase
@@ -119,7 +86,7 @@ export default function CreateRoomPost({
           owner_id: userId,
           title: cleanTitle,
           category,
-          photo_path: filePath,
+          photo_path: uploadedPath,
         })
 
       if (databaseError) throw databaseError
@@ -155,13 +122,7 @@ export default function CreateRoomPost({
         return
       }
 
-      const { error: cleanupError } = await supabase.storage
-        .from('room-photos')
-        .remove([uploadedPath])
-
-      if (cleanupError) {
-        console.error('Unable to remove the photograph:', cleanupError)
-      }
+      await removeUnusedPhoto(uploadedPath)
 
       setMessage(text)
     } finally {
@@ -241,7 +202,7 @@ export default function CreateRoomPost({
         <input
           id="room-post-photo"
           type="file"
-          accept="image/jpeg,image/png,image/webp"
+          accept={PHOTO_TYPES.join(',')}
           onChange={selectFile}
           required
           style={{
