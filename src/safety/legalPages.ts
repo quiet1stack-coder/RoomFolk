@@ -47,7 +47,7 @@ export const legalPages: LegalPage[] = [
       {
         heading: "5. Reports, blocks and removals",
         text: [
-          "You can report a room or comment, or block the person who posted it. We review reports and may hide content, or suspend or close accounts, that break these terms. While an account is suspended, its owner can sign in and see why, but can't post, comment, follow or upload, and other people can't see its profile, rooms or comments. The owner can still delete the account. A suspension can be lifted, and it deletes nothing by itself. If you think we made a mistake, write to " +
+          "You can report a room or comment, or block the person who posted it. We review reports and may hide content, or suspend or close accounts, that break these terms. While an account is suspended, its owner can sign in and see why, but can't post, comment, like, follow or upload, and other people can't see its profile, rooms or comments. The owner can still delete the account. A suspension can be lifted, and it deletes nothing by itself. If you think we made a mistake, write to " +
             contact +
             ".",
         ],
