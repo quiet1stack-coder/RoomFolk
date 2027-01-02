@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 
+import { explain } from "./lib/errors";
 import { supabase } from "./lib/supabase";
 import type { Creator } from "./lib/rooms";
 import type { Links } from "./lib/useLinks";
 import LinkButton from "./LinkButton";
+import LoadError from "./LoadError";
 import RoomList from "./RoomList";
 import SafetyActions from "./safety/SafetyActions";
 
@@ -25,9 +27,11 @@ export default function CreatorProfilePage({
   onOpenCreator,
   onBlocked,
 }: CreatorProfilePageProps) {
-  const [profile, setProfile] = useState<Creator | null>(null);
+  // Undefined until loaded, and null when the creator has no profile.
+  const [profile, setProfile] = useState<Creator | null>();
   const [roomCount, setRoomCount] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -49,11 +53,16 @@ export default function CreatorProfilePage({
       if (!active) return;
 
       if (profileResult.error) {
-        setError("This creator's profile could not be loaded.");
-      } else if (!profileResult.data) {
-        setError("This creator hasn't set up a profile yet.");
+        setError(
+          explain(
+            "This creator's profile could not be loaded.",
+            profileResult.error
+          )
+        );
+        return;
       }
 
+      setError(null);
       setProfile(profileResult.data);
       setRoomCount(countResult.count);
     }
@@ -63,7 +72,7 @@ export default function CreatorProfilePage({
     return () => {
       active = false;
     };
-  }, [creatorId]);
+  }, [creatorId, attempt]);
 
   return (
     <section>
@@ -72,9 +81,22 @@ export default function CreatorProfilePage({
       </button>
 
       <header className="rf-creator-header">
-        {error && <p role="alert">{error}</p>}
+        {error && (
+          <LoadError
+            text={error}
+            onRetry={() => setAttempt((current) => current + 1)}
+          />
+        )}
 
-        {!profile && !error && <p>Loading creator profile...</p>}
+        {profile === undefined && !error && <p>Loading creator profile...</p>}
+
+        {profile === null && (
+          <>
+            <p>This creator hasn't set up a profile yet.</p>
+
+            <SafetyActions ownerId={creatorId} onBlocked={onBlocked} />
+          </>
+        )}
 
         {profile && (
           <>

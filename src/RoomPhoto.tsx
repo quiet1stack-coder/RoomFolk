@@ -1,66 +1,59 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { ReactNode } from "react";
 
-import { supabase } from "./lib/supabase";
-import { useWhenVisible } from "./lib/useWhenVisible";
+import { useNearScreen } from "./lib/useNearScreen";
+import { useRoomPhoto } from "./lib/useRoomPhoto";
+import LoadError from "./LoadError";
 
 type RoomPhotoProps = {
   path: string | null;
   title: string;
+  // Crops the photo to a fixed height. Never use it with markers.
+  cropped?: boolean;
   // Furniture markers, shown once the photo is.
   children?: ReactNode;
 };
 
 // Downloads a room's photo when it is about to scroll into view. The whole
 // photo is shown, uncropped, so markers sit where their creator put them.
-export default function RoomPhoto({ path, title, children }: RoomPhotoProps) {
-  const [wanted, setWanted] = useState(false);
-  const [url, setUrl] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+export default function RoomPhoto({
+  path,
+  title,
+  cropped = false,
+  children,
+}: RoomPhotoProps) {
+  const [box, near] = useNearScreen<HTMLDivElement>();
+  const { url, failed, retry } = useRoomPhoto(path, near);
 
-  const box = useWhenVisible<HTMLDivElement>(() => setWanted(true));
-
-  useEffect(() => {
-    if (!wanted || !path) return;
-
-    let active = true;
-    let createdUrl: string | null = null;
-
-    void supabase.storage
-      .from("room-photos")
-      .download(path)
-      .then(({ data }) => {
-        if (!active) return;
-
-        if (data) {
-          createdUrl = URL.createObjectURL(data);
-          setUrl(createdUrl);
-        } else {
-          setFailed(true);
-        }
-      });
-
-    return () => {
-      active = false;
-      if (createdUrl) URL.revokeObjectURL(createdUrl);
-    };
-  }, [wanted, path]);
+  // Holds the photo's place while it is away, so the page doesn't jump.
+  const [shape, setShape] = useState<string>();
 
   return (
-    <div ref={box} className="rf-photo">
+    <div ref={box} className={`rf-photo ${cropped ? "cropped" : ""}`}>
       {url ? (
         <>
-          <img src={url} alt={title} />
+          <img
+            src={url}
+            alt={title}
+            onLoad={({ currentTarget: image }) =>
+              setShape(`${image.naturalWidth} / ${image.naturalHeight}`)
+            }
+          />
           {children}
         </>
       ) : (
-        <p className="rf-photo-empty">
-          {!path
-            ? "No photograph"
-            : failed
-              ? "Photograph unavailable"
-              : "Loading photograph..."}
-        </p>
+        <div
+          className="rf-photo-empty"
+          style={shape && !cropped ? { aspectRatio: shape, minHeight: 0 } : undefined}
+        >
+          {!path ? (
+            "No photograph"
+          ) : failed ? (
+            <LoadError text="Photograph unavailable" onRetry={retry} />
+          ) : (
+            "Loading photograph..."
+          )}
+        </div>
       )}
     </div>
   );

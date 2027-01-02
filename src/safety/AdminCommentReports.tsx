@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 
+import { explain } from "../lib/errors";
 import { supabase } from "../lib/supabase";
+import LoadError from "../LoadError";
 import { reportReasons } from "./reportReasons";
 import "./safety.css";
 
@@ -28,18 +30,22 @@ export default function AdminCommentReports({
   const [reports, setReports] = useState<CommentReport[] | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
     let active = true;
 
     void supabase
       .rpc("admin_list_comment_reports", { show_resolved: showResolved })
-      .then(({ data, error: loadError }) => {
+      .then(({ data, error: failure }) => {
         if (!active) return;
 
-        if (loadError) {
-          setError(`Unable to load comment reports: ${loadError.message}`);
+        if (failure) {
+          setLoadError(
+            explain("Comment reports could not be loaded.", failure)
+          );
         } else {
+          setLoadError("");
           setReports(data as CommentReport[]);
         }
       });
@@ -71,7 +77,7 @@ export default function AdminCommentReports({
     setSavingId(null);
 
     if (reviewError) {
-      setError(`Unable to save your decision: ${reviewError.message}`);
+      setError(explain("Your decision could not be saved.", reviewError));
       return;
     }
 
@@ -88,7 +94,14 @@ export default function AdminCommentReports({
         </p>
       )}
 
-      {!reports && !error && <p>Loading comment reports...</p>}
+      {loadError && (
+        <LoadError
+          text={loadError}
+          onRetry={() => setRefreshKey((current) => current + 1)}
+        />
+      )}
+
+      {!reports && !loadError && <p>Loading comment reports...</p>}
 
       {reports?.length === 0 && (
         <p>

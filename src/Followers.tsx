@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 
+import { explain } from "./lib/errors";
 import { supabase } from "./lib/supabase";
+import LoadError from "./LoadError";
 import "./community.css";
 
 const limit = 100;
@@ -20,7 +22,8 @@ export default function Followers({
 }: FollowersProps) {
   const [followers, setFollowers] = useState<Follower[] | null>(null);
   const [total, setTotal] = useState(0);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -36,8 +39,7 @@ export default function Followers({
       if (!active) return;
 
       if (loadError) {
-        console.error("Unable to load followers:", loadError.message);
-        setError(true);
+        setError(explain("Your followers could not be loaded.", loadError));
         return;
       }
 
@@ -57,6 +59,7 @@ export default function Followers({
         );
       }
 
+      setError("");
       setTotal(count ?? ids.length);
       setFollowers(
         ids.map((id) => ({ id, username: names.get(id) ?? null }))
@@ -68,7 +71,7 @@ export default function Followers({
     return () => {
       active = false;
     };
-  }, [userId]);
+  }, [userId, attempt]);
 
   return (
     <section className="rf-followers">
@@ -77,9 +80,10 @@ export default function Followers({
       <p className="rf-muted">Only you can see this list.</p>
 
       {error && (
-        <p role="alert" className="rf-error">
-          Your followers could not be loaded.
-        </p>
+        <LoadError
+          text={error}
+          onRetry={() => setAttempt((current) => current + 1)}
+        />
       )}
 
       {!followers && !error && <p>Loading...</p>}

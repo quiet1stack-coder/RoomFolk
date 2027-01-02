@@ -2,10 +2,15 @@ import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { FunctionsHttpError } from "@supabase/supabase-js";
 
+import { explain } from "../lib/errors";
 import { supabase } from "../lib/supabase";
 import "./safety.css";
 
-export default function DeleteAccount() {
+export default function DeleteAccount({
+  onDeleted,
+}: {
+  onDeleted: () => void;
+}) {
   const [password, setPassword] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
@@ -26,8 +31,7 @@ export default function DeleteAccount() {
     );
 
     if (deleteError) {
-      let text =
-        "Account deletion is not available right now. Please try again later.";
+      let text = explain("Your account could not be deleted.", deleteError);
 
       if (deleteError instanceof FunctionsHttpError) {
         const body = await deleteError.context.json().catch(() => null);
@@ -38,6 +42,8 @@ export default function DeleteAccount() {
       setDeleting(false);
       return;
     }
+
+    onDeleted();
 
     // The account is gone, so only this browser's saved sign-in is left to clear.
     await supabase.auth.signOut({ scope: "local" });

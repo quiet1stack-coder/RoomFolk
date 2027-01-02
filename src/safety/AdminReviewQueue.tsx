@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 
+import { explain } from "../lib/errors";
 import { supabase } from "../lib/supabase";
+import { useRoomPhoto } from "../lib/useRoomPhoto";
+import LoadError from "../LoadError";
 import AdminCommentReports from "./AdminCommentReports";
 import { reportReasons } from "./reportReasons";
 import "./safety.css";
@@ -24,36 +27,15 @@ type Report = {
 type Decision = "dismiss" | "hide_room" | "restore_room";
 
 function ReportPhoto({ path, title }: { path: string; title: string }) {
-  const [url, setUrl] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    let created: string | null = null;
-
-    void supabase.storage
-      .from("room-photos")
-      .download(path)
-      .then(({ data }) => {
-        if (!active) return;
-
-        if (data) {
-          created = URL.createObjectURL(data);
-          setUrl(created);
-        } else {
-          setFailed(true);
-        }
-      });
-
-    return () => {
-      active = false;
-      if (created) URL.revokeObjectURL(created);
-    };
-  }, [path]);
+  const { url, failed, retry } = useRoomPhoto(path);
 
   if (url) return <img src={url} alt={title} />;
 
-  return <span>{failed ? "Photograph unavailable" : "Loading..."}</span>;
+  return failed ? (
+    <LoadError text="Photograph unavailable" onRetry={retry} />
+  ) : (
+    <span>Loading...</span>
+  );
 }
 
 function roomState(report: Report) {
@@ -68,18 +50,20 @@ export default function AdminReviewQueue() {
   const [reports, setReports] = useState<Report[] | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
     let active = true;
 
     void supabase
       .rpc("admin_list_reports", { show_resolved: showResolved })
-      .then(({ data, error: loadError }) => {
+      .then(({ data, error: failure }) => {
         if (!active) return;
 
-        if (loadError) {
-          setError(`Unable to load reports: ${loadError.message}`);
+        if (failure) {
+          setLoadError(explain("Reports could not be loaded.", failure));
         } else {
+          setLoadError("");
           setReports(data as Report[]);
         }
       });
@@ -93,6 +77,7 @@ export default function AdminReviewQueue() {
     if (resolved === showResolved) return;
     setReports(null);
     setError("");
+    setLoadError("");
     setShowResolved(resolved);
   }
 
@@ -108,7 +93,7 @@ export default function AdminReviewQueue() {
     setSavingId(null);
 
     if (reviewError) {
-      setError(`Unable to save your decision: ${reviewError.message}`);
+      setError(explain("Your decision could not be saved.", reviewError));
       return;
     }
 
@@ -147,7 +132,14 @@ export default function AdminReviewQueue() {
 
       <h2 style={{ marginTop: "24px", textAlign: "left" }}>Rooms</h2>
 
-      {!reports && !error && <p>Loading reports...</p>}
+      {loadError && (
+        <LoadError
+          text={loadError}
+          onRetry={() => setRefreshKey((current) => current + 1)}
+        />
+      )}
+
+      {!reports && !loadError && <p>Loading reports...</p>}
 
       {reports?.length === 0 && (
         <p style={{ textAlign: "left" }}>

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { explain } from "./errors";
+import { signedInUserId } from "./signedInUserId";
 import { supabase } from "./supabase";
 
 // The signed-in person's own saves and follows. Both tables are a list of
@@ -14,19 +16,10 @@ export type Links = {
   userId: string | null;
   ready: boolean;
   error: string | null;
+  reload: () => void;
   isBusy: (id: string) => boolean;
   toggle: (id: string) => Promise<void>;
 };
-
-async function signedInUserId(): Promise<string> {
-  const { data } = await supabase.auth.getSession();
-
-  if (!data.session) {
-    throw new Error("Please sign in again.");
-  }
-
-  return data.session.user.id;
-}
 
 export function useLinks(
   table: keyof typeof sources,
@@ -39,6 +32,7 @@ export function useLinks(
   const [userId, setUserId] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   // Stops a double click from sending the same change twice.
   const inFlight = useRef(new Set<string>());
@@ -65,11 +59,11 @@ export function useLinks(
 
         setIds(new Set(rows.map((row) => row[target])));
         setReady(true);
+        setError(null);
       } catch (err) {
         if (!active) return;
 
-        console.error(`Unable to load ${table}:`, err);
-        setError(`Your ${label} could not be loaded.`);
+        setError(explain(`Your ${label} could not be loaded.`, err));
       }
     }
 
@@ -78,7 +72,7 @@ export function useLinks(
     return () => {
       active = false;
     };
-  }, [table, owner, target, label]);
+  }, [table, owner, target, label, attempt]);
 
   const toggle = useCallback(
     async (id: string) => {
@@ -118,10 +112,7 @@ export function useLinks(
           return next;
         });
       } catch (err) {
-        console.error(`Unable to change ${table}:`, err);
-        setError(
-          `Your ${label} could not be updated. Please try again.`
-        );
+        setError(explain(`Your ${label} could not be updated.`, err));
       } finally {
         inFlight.current.delete(id);
         setBusy(new Set(inFlight.current));
@@ -135,6 +126,7 @@ export function useLinks(
     userId,
     ready,
     error,
+    reload: () => setAttempt((current) => current + 1),
     isBusy: (id) => busy.has(id),
     toggle,
   };

@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent, MouseEvent } from 'react'
+import { explain, PlainError } from './lib/errors'
+import { validProductUrl } from './lib/rooms'
+import { signedInUserId } from './lib/signedInUserId'
 import { supabase } from './lib/supabase'
+import { useRoomPhoto } from './lib/useRoomPhoto'
+import LoadError from './LoadError'
 
 type ProductTag = {
   id: string
@@ -20,7 +25,7 @@ type Position = {
 
 type ProductTagEditorProps = {
   roomId: string
-  imageUrl: string
+  photoPath: string
 }
 
 const TAG_COLUMNS =
@@ -40,24 +45,38 @@ function validateProduct(
   }
 
   if (productUrl) {
-    try {
-      const url = new URL(productUrl)
+    if (/^http:/i.test(productUrl)) {
+      return 'Shopping links must start with https:// so they are safe to open.'
+    }
 
-      if (!['https:', 'http:'].includes(url.protocol)) {
-        return 'Shopping URL must use HTTP or HTTPS.'
-      }
-    } catch {
-      return 'Enter a valid shopping URL.'
+    // A real shop address always has a dot in it, as in shop.com.
+    const link = validProductUrl(productUrl)
+
+    if (!link || !new URL(link).hostname.includes('.')) {
+      return 'That shopping link does not look right. Copy the whole address from the shop’s page and paste it here.'
+    }
+
+    if (productUrl.length > 2048) {
+      return 'That shopping link is too long. Try the shop’s Share button for a shorter one.'
     }
   }
 
   return null
 }
 
+// People often paste "shop.com/sofa", so add the missing beginning.
+function completeUrl(text: string): string {
+  const url = text.trim()
+
+  return !url || /^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`
+}
+
 export default function ProductTagEditor({
   roomId,
-  imageUrl,
+  photoPath,
 }: ProductTagEditorProps) {
+  const photo = useRoomPhoto(photoPath)
+
   const [tags, setTags] = useState<ProductTag[]>([])
 
   const [position, setPosition] = useState<Position | null>(null)
@@ -88,21 +107,13 @@ export default function ProductTagEditor({
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
+  const [loadError, setLoadError] = useState('')
 
   const loadTags = useCallback(async () => {
     setLoading(true)
 
     try {
-      const { data: authData, error: authError } =
-        await supabase.auth.getUser()
-
-      if (authError || !authData.user) {
-        setCurrentUserId(null)
-        setTags([])
-        throw new Error('Please sign in to view your tags.')
-      }
-
-      setCurrentUserId(authData.user.id)
+      setCurrentUserId(await signedInUserId())
 
       const { data, error } = await supabase
         .from('product_tags')
@@ -110,18 +121,13 @@ export default function ProductTagEditor({
         .eq('room_id', roomId)
         .order('id', { ascending: true })
 
-      if (error) {
-        throw new Error(error.message)
-      }
+      if (error) throw error
 
       setTags((data ?? []) as ProductTag[])
+      setLoadError('')
     } catch (error) {
-      setTags([])
-
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : 'Unable to load product tags.'
+      setLoadError(
+        explain('Your furniture tags could not be loaded.', error)
       )
     } finally {
       setLoading(false)
@@ -180,7 +186,7 @@ export default function ProductTagEditor({
 
     const cleanName = name.trim()
     const cleanRetailer = retailer.trim()
-    const cleanUrl = productUrl.trim()
+    const cleanUrl = completeUrl(productUrl)
 
     const validationError = validateProduct(
       cleanName,
@@ -197,18 +203,13 @@ export default function ProductTagEditor({
     setMessage('Saving product tag...')
 
     try {
-      const { data: authData, error: authError } =
-        await supabase.auth.getUser()
-
-      if (authError || !authData.user) {
-        throw new Error('Please sign in first.')
-      }
+      const userId = await signedInUserId()
 
       const { error } = await supabase
         .from('product_tags')
         .insert({
           room_id: roomId,
-          owner_id: authData.user.id,
+          owner_id: userId,
           x_pct: position.x,
           y_pct: position.y,
           name: cleanName,
@@ -216,9 +217,7 @@ export default function ProductTagEditor({
           product_url: cleanUrl || null,
         })
 
-      if (error) {
-        throw new Error(error.message)
-      }
+      if (error) throw error
 
       setPosition(null)
       setName('')
@@ -229,11 +228,7 @@ export default function ProductTagEditor({
 
       setMessage('Product tag saved successfully!')
     } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : 'Unable to save product tag.'
-      )
+      setMessage(explain('Your furniture tag could not be saved.', error))
     } finally {
       setSaving(false)
     }
@@ -267,7 +262,7 @@ export default function ProductTagEditor({
 
     const cleanName = editName.trim()
     const cleanRetailer = editRetailer.trim()
-    const cleanUrl = editProductUrl.trim()
+    const cleanUrl = completeUrl(editProductUrl)
 
     const validationError = validateProduct(
       cleanName,
@@ -284,17 +279,10 @@ export default function ProductTagEditor({
     setMessage('Updating product tag...')
 
     try {
-      const { data: authData, error: authError } =
-        await supabase.auth.getUser()
-
-      if (authError || !authData.user) {
-        throw new Error('Please sign in first.')
-      }
-
-      const userId = authData.user.id
+      const userId = await signedInUserId()
 
       if (editingTag.owner_id !== userId) {
-        throw new Error('You do not own this tag.')
+        throw new PlainError('You do not own this tag.')
       }
 
       const { data, error } = await supabase
@@ -309,12 +297,12 @@ export default function ProductTagEditor({
         .eq('owner_id', userId)
         .select('id')
 
-      if (error) {
-        throw new Error(error.message)
-      }
+      if (error) throw error
 
       if (!data || data.length !== 1) {
-        throw new Error('No product tag was updated.')
+        throw new PlainError(
+          'This tag is no longer there. Close the editor and open it again.'
+        )
       }
 
       setEditingTag(null)
@@ -324,11 +312,7 @@ export default function ProductTagEditor({
 
       setMessage('Product tag updated successfully!')
     } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : 'Unable to update product tag.'
-      )
+      setMessage(explain('Your furniture tag could not be updated.', error))
     } finally {
       setSaving(false)
     }
@@ -372,17 +356,10 @@ export default function ProductTagEditor({
     setMessage('Saving marker position...')
 
     try {
-      const { data: authData, error: authError } =
-        await supabase.auth.getUser()
-
-      if (authError || !authData.user) {
-        throw new Error('Please sign in first.')
-      }
-
-      const userId = authData.user.id
+      const userId = await signedInUserId()
 
       if (movingTag.owner_id !== userId) {
-        throw new Error('You do not own this marker.')
+        throw new PlainError('You do not own this marker.')
       }
 
       const { data, error } = await supabase
@@ -396,12 +373,12 @@ export default function ProductTagEditor({
         .eq('owner_id', userId)
         .select('id')
 
-      if (error) {
-        throw new Error(error.message)
-      }
+      if (error) throw error
 
       if (!data || data.length !== 1) {
-        throw new Error('No marker position was updated.')
+        throw new PlainError(
+          'This tag is no longer there. Close the editor and open it again.'
+        )
       }
 
       setMovingTag(null)
@@ -411,11 +388,7 @@ export default function ProductTagEditor({
 
       setMessage('Marker position updated successfully!')
     } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : 'Unable to move marker.'
-      )
+      setMessage(explain('The marker could not be moved.', error))
     } finally {
       setSaving(false)
     }
@@ -439,17 +412,10 @@ export default function ProductTagEditor({
     setMessage('Deleting product tag...')
 
     try {
-      const { data: authData, error: authError } =
-        await supabase.auth.getUser()
-
-      if (authError || !authData.user) {
-        throw new Error('Please sign in first.')
-      }
-
-      const userId = authData.user.id
+      const userId = await signedInUserId()
 
       if (tag.owner_id !== userId) {
-        throw new Error('You do not own this tag.')
+        throw new PlainError('You do not own this tag.')
       }
 
       const { data, error } = await supabase
@@ -460,12 +426,12 @@ export default function ProductTagEditor({
         .eq('owner_id', userId)
         .select('id')
 
-      if (error) {
-        throw new Error(error.message)
-      }
+      if (error) throw error
 
       if (!data || data.length !== 1) {
-        throw new Error('No product tag was deleted.')
+        throw new PlainError(
+          'This tag is no longer there. Close the editor and open it again.'
+        )
       }
 
       setSelectedTag(null)
@@ -478,11 +444,7 @@ export default function ProductTagEditor({
 
       setMessage('Product tag deleted successfully!')
     } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : 'Unable to delete product tag.'
-      )
+      setMessage(explain('Your furniture tag could not be deleted.', error))
     } finally {
       setSaving(false)
     }
@@ -566,8 +528,18 @@ export default function ProductTagEditor({
           maxWidth: '700px',
         }}
       >
+        {photo.failed && (
+          <LoadError
+            text="Your photograph could not be loaded."
+            onRetry={photo.retry}
+          />
+        )}
+
+        {!photo.url && !photo.failed && <p>Loading photograph...</p>}
+
+        {photo.url && (
         <img
-          src={imageUrl}
+          src={photo.url}
           alt="Room photograph for furniture tagging"
           onClick={handleImageClick}
           style={{
@@ -578,8 +550,9 @@ export default function ProductTagEditor({
             borderRadius: '8px',
           }}
         />
+        )}
 
-        {tags.map((tag, index) => (
+        {photo.url && tags.map((tag, index) => (
           <button
             key={tag.id}
             type="button"
@@ -728,6 +701,14 @@ export default function ProductTagEditor({
               {selectedTag.retailer || 'Not specified'}
             </p>
           </div>
+
+          {selectedTag.product_url &&
+            !validProductUrl(selectedTag.product_url) && (
+            <p role="status" style={{ marginBottom: '12px' }}>
+              Visitors can’t open this shopping link, because it
+              doesn’t start with https://. Choose Edit Product to fix it.
+            </p>
+          )}
 
           {selectedTag.product_url && (
             <a
@@ -880,7 +861,8 @@ export default function ProductTagEditor({
 
           <input
             id="edit-product-url"
-            type="url"
+            type="text"
+            inputMode="url"
             value={editProductUrl}
             onChange={(event) => setEditProductUrl(event.target.value)}
           />
@@ -985,7 +967,8 @@ export default function ProductTagEditor({
 
           <input
             id="tag-url"
-            type="url"
+            type="text"
+            inputMode="url"
             value={productUrl}
             onChange={(event) => setProductUrl(event.target.value)}
             placeholder="https://example.com/product"
@@ -1009,6 +992,10 @@ export default function ProductTagEditor({
       )}
 
       {loading && <p>Loading product tags...</p>}
+
+      {loadError && (
+        <LoadError text={loadError} onRetry={() => void loadTags()} />
+      )}
 
       <p role="status">{message}</p>
     </section>

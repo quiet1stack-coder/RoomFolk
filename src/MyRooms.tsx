@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
+import { explain, PlainError } from './lib/errors'
+import { signedInUserId } from './lib/signedInUserId'
 import { supabase } from './lib/supabase'
+import LoadError from './LoadError'
 import ProductTagEditor from './ProductTagEditor'
+import RoomPhoto from './RoomPhoto'
 
 type Room = {
   id: string
@@ -12,10 +16,6 @@ type Room = {
   created_at: string
 }
 
-type RoomWithImage = Room & {
-  imageUrl: string | null
-}
-
 type MyRoomsProps = {
   refreshKey: number
 }
@@ -23,17 +23,12 @@ type MyRoomsProps = {
 export default function MyRooms({
   refreshKey,
 }: MyRoomsProps) {
-  const [rooms, setRooms] = useState<RoomWithImage[]>([])
+  const [rooms, setRooms] = useState<Room[]>([])
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState('')
 
   const [editingRoomId, setEditingRoomId] =
     useState<string | null>(null)
-
-  // Kept apart from rooms: changing rooms releases every
-  // loaded photograph, which the furniture editor still needs.
-  const [publishedRooms, setPublishedRooms] =
-    useState<Record<string, boolean>>({})
 
   const [savingRoomId, setSavingRoomId] =
     useState<string | null>(null)
@@ -47,71 +42,22 @@ export default function MyRooms({
     setPublishError(null)
 
     try {
-      const { data: authData, error: authError } =
-        await supabase.auth.getUser()
-
-      if (authError || !authData.user) {
-        throw new Error('Please sign in to view your rooms.')
-      }
+      const userId = await signedInUserId()
 
       const { data, error } = await supabase
         .from('rooms')
         .select(
           'id, owner_id, title, category, photo_path, is_public, created_at'
         )
-        .eq('owner_id', authData.user.id)
+        .eq('owner_id', userId)
         .order('created_at', { ascending: false })
 
-      if (error) {
-        throw new Error(error.message)
-      }
+      if (error) throw error
 
-      const loadedRooms: RoomWithImage[] =
-        await Promise.all(
-          (data ?? []).map(async (room: Room) => {
-            if (!room.photo_path) {
-              return {
-                ...room,
-                imageUrl: null,
-              }
-            }
-
-            const {
-              data: imageData,
-              error: imageError,
-            } = await supabase.storage
-              .from('room-photos')
-              .download(room.photo_path)
-
-            if (imageError || !imageData) {
-              return {
-                ...room,
-                imageUrl: null,
-              }
-            }
-
-            return {
-              ...room,
-              imageUrl: URL.createObjectURL(imageData),
-            }
-          })
-        )
-
-      setRooms(loadedRooms)
-
-      setPublishedRooms(
-        Object.fromEntries(
-          loadedRooms.map((room) => [room.id, room.is_public])
-        )
-      )
+      setRooms(data ?? [])
     } catch (error) {
-      setRooms([])
-
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : 'Unable to load your rooms.'
-      )
+      // Rooms that were already showing stay on the page.
+      setMessage(explain('Your rooms could not be loaded.', error))
     } finally {
       setLoading(false)
     }
@@ -134,29 +80,28 @@ export default function MyRooms({
         .select('is_public')
         .maybeSingle()
 
-      if (error) {
-        throw new Error(error.message)
-      }
+      if (error) throw error
 
       if (!data || data.is_public !== isPublic) {
-        throw new Error('The change was not saved.')
+        throw new PlainError(
+          'The change was not saved. Choose Refresh Rooms and try again.'
+        )
       }
 
-      setPublishedRooms((current) => ({
-        ...current,
-        [roomId]: isPublic,
-      }))
+      setRooms((current) =>
+        current.map((room) =>
+          room.id === roomId ? { ...room, is_public: isPublic } : room
+        )
+      )
     } catch (error) {
-      const reason =
-        error instanceof Error
-          ? error.message
-          : 'Please try again.'
-
       setPublishError({
         roomId,
-        text: `Unable to ${
-          isPublic ? 'publish' : 'unpublish'
-        } this room. ${reason}`,
+        text: explain(
+          `This room could not be ${
+            isPublic ? 'published' : 'unpublished'
+          }.`,
+          error
+        ),
       })
     } finally {
       setSavingRoomId(null)
@@ -166,16 +111,6 @@ export default function MyRooms({
   useEffect(() => {
     void loadRooms()
   }, [loadRooms, refreshKey])
-
-  useEffect(() => {
-    return () => {
-      rooms.forEach((room) => {
-        if (room.imageUrl) {
-          URL.revokeObjectURL(room.imageUrl)
-        }
-      })
-    }
-  }, [rooms])
 
   return (
     <section
@@ -246,7 +181,9 @@ export default function MyRooms({
         </p>
       )}
 
-      <p role="status">{message}</p>
+      {message && (
+        <LoadError text={message} onRetry={() => void loadRooms()} />
+      )}
 
       {!loading && rooms.length === 0 && !message && (
         <div
@@ -276,7 +213,7 @@ export default function MyRooms({
         }}
       >
         {rooms.map((room) => {
-          const isPublished = publishedRooms[room.id] ?? false
+          const isPublished = room.is_public
           const isSaving = savingRoomId === room.id
 
           return (
@@ -296,30 +233,11 @@ export default function MyRooms({
                 backgroundColor: '#e2e8f0',
               }}
             >
-              {room.imageUrl ? (
-                <img
-                  src={room.imageUrl}
-                  alt={room.title}
-                  style={{
-                    width: '100%',
-                    height: '260px',
-                    objectFit: 'cover',
-                    display: 'block',
-                  }}
-                />
-              ) : (
-                <div
-                  style={{
-                    height: '260px',
-                    display: 'flex',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    color: '#64748b',
-                  }}
-                >
-                  Photograph unavailable
-                </div>
-              )}
+              <RoomPhoto
+                path={room.photo_path}
+                title={room.title}
+                cropped
+              />
 
               <span
                 style={{
@@ -446,7 +364,7 @@ export default function MyRooms({
                 </p>
               )}
 
-              {room.imageUrl && (
+              {room.photo_path && (
                 <button
                   type="button"
                   onClick={() =>
@@ -478,7 +396,7 @@ export default function MyRooms({
               )}
 
               {editingRoomId === room.id &&
-                room.imageUrl && (
+                room.photo_path && (
                   <div
                     style={{
                       marginTop: '20px',
@@ -486,7 +404,7 @@ export default function MyRooms({
                   >
                     <ProductTagEditor
                       roomId={room.id}
-                      imageUrl={room.imageUrl}
+                      photoPath={room.photo_path}
                     />
                   </div>
                 )}
