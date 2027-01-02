@@ -47,7 +47,7 @@ export const legalPages: LegalPage[] = [
       {
         heading: "5. Reports, blocks and removals",
         text: [
-          "You can report a room or comment, or block the person who posted it. We review reports and may hide content or close accounts that break these terms. If you think we made a mistake, write to " +
+          "You can report a room or comment, or block the person who posted it. We review reports and may hide content, or suspend or close accounts, that break these terms. While an account is suspended, its owner can sign in and see why, but can't post, comment, like, follow or upload, and other people can't see its profile, rooms or comments. The owner can still delete the account. A suspension can be lifted, and it deletes nothing by itself. If you think we made a mistake, write to " +
             contact +
             ".",
         ],
@@ -101,7 +101,7 @@ export const legalPages: LegalPage[] = [
           "Profile: your username and biography.",
           "Rooms: photos, titles, categories, and furniture tags with retailer names and links.",
           "Activity: rooms you save or like, creators you follow, and comments you write. We also store when you last looked at your notifications.",
-          "Safety: the people you block, and any reports you send.",
+          "Safety: any suspension of your account and its reason, the people you block, and any reports you send.",
           "Technical: our providers keep logs that can include your IP address, browser type and the time of each request.",
         ],
       },
@@ -145,6 +145,7 @@ export const legalPages: LegalPage[] = [
         heading: "8. Keeping and deleting data",
         text: [
           "We keep your information while you have an account. You can delete your account in My Profile. This deletes your profile, rooms, photos, tags, comments, saved rooms, likes, follows and blocks from the live service. Backup copies expire within [BACKUP PERIOD].",
+          "You can edit or delete a room in My Rooms. Deleting a room also deletes its photo, tags, comments and likes. If someone has reported the room, we keep the reported photo until an admin has reviewed the report, and remove it the next time you open My Rooms after that.",
           "If you edit a comment, we keep its earlier wording so an edit can't hide something from a report. It is deleted when the comment is deleted, except for any copy already in a report.",
           "Reports are kept after an account is deleted so we can deal with abuse. The link to the deleted account is removed, but the reported room's title or comment and the report's text stay for [REPORT RETENTION PERIOD].",
         ],

@@ -6,6 +6,8 @@ import { useRoomPhoto } from "../lib/useRoomPhoto";
 import LoadError from "../LoadError";
 import AdminCommentReports from "./AdminCommentReports";
 import { reportReasons } from "./reportReasons";
+import SuspendButton from "./SuspendButton";
+import SuspendedAccounts from "./SuspendedAccounts";
 import "./safety.css";
 
 type Report = {
@@ -22,6 +24,9 @@ type Report = {
   room_hidden: boolean | null;
   reported_username: string | null;
   reporter_username: string | null;
+  // What the owner changed after the report was sent.
+  current_title: string | null;
+  photo_replaced: boolean;
 };
 
 type Decision = "dismiss" | "hide_room" | "restore_room";
@@ -47,6 +52,7 @@ function roomState(report: Report) {
 export default function AdminReviewQueue() {
   const [showResolved, setShowResolved] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [suspendCount, setSuspendCount] = useState(0);
   const [reports, setReports] = useState<Report[] | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -99,6 +105,8 @@ export default function AdminReviewQueue() {
 
     setRefreshKey((current) => current + 1);
   }
+
+  const onSuspended = () => setSuspendCount((current) => current + 1);
 
   return (
     <section>
@@ -188,6 +196,20 @@ export default function AdminReviewQueue() {
               <strong>Room is now:</strong> {roomState(report)}
             </p>
 
+            {report.current_title &&
+              report.current_title !== report.room_title && (
+                <p>
+                  <strong>Title is now:</strong> {report.current_title}
+                </p>
+              )}
+
+            {report.photo_replaced && (
+              <p>
+                <strong>Photo:</strong> replaced since this report. The reported
+                photo is shown here.
+              </p>
+            )}
+
             {report.status !== "open" && (
               <p>
                 <strong>Decision:</strong>{" "}
@@ -230,6 +252,12 @@ export default function AdminReviewQueue() {
                   Dismiss report
                 </button>
               )}
+
+              <SuspendButton
+                reportId={report.id}
+                username={report.reported_username}
+                onSuspended={onSuspended}
+              />
             </div>
           </div>
         </article>
@@ -238,7 +266,10 @@ export default function AdminReviewQueue() {
       <AdminCommentReports
         key={String(showResolved)}
         showResolved={showResolved}
+        onSuspended={onSuspended}
       />
+
+      <SuspendedAccounts key={suspendCount} />
     </section>
   );
 }
