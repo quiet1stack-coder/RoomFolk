@@ -2,8 +2,17 @@ import { supabase } from "./supabase";
 
 export const PAGE_SIZE = 20;
 
+// A room's second photo onwards. Its first photo is in the room's photo_path.
+export type ExtraPhoto = {
+  id: string;
+  photo_path: string;
+  added_order: number;
+};
+
 export type ProductTag = {
   id: string;
+  // Which extra photo the marker is on. Empty means the room's first photo.
+  photo_id: string | null;
   x_pct: number;
   y_pct: number;
   name: string;
@@ -18,6 +27,7 @@ export type Room = {
   category: string;
   photo_path: string | null;
   created_at: string;
+  room_photos: ExtraPhoto[];
   product_tags: ProductTag[];
   creatorName: string | null;
 };
@@ -36,7 +46,8 @@ export type RoomSource =
 
 const roomColumns =
   "id, owner_id, title, category, photo_path, created_at, " +
-  "product_tags(id, x_pct, y_pct, name, retailer, product_url)";
+  "room_photos(id, photo_path, added_order), " +
+  "product_tags(id, photo_id, x_pct, y_pct, name, retailer, product_url)";
 
 function startQuery(source: RoomSource) {
   switch (source.kind) {
@@ -134,7 +145,7 @@ export async function searchItems(text: string): Promise<ItemResult[]> {
   const { data, error } = await supabase
     .rpc("search_items", { search_text: text })
     .select(
-      "id, x_pct, y_pct, name, retailer, product_url, " +
+      "id, photo_id, x_pct, y_pct, name, retailer, product_url, " +
         `rooms!inner(${roomColumns})`
     )
     .order("name")

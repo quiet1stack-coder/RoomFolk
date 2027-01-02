@@ -26,6 +26,8 @@ type Position = {
 type ProductTagEditorProps = {
   roomId: string
   photoPath: string
+  // Empty for the room's first photo.
+  photoId: string | null
 }
 
 const TAG_COLUMNS =
@@ -74,6 +76,7 @@ function completeUrl(text: string): string {
 export default function ProductTagEditor({
   roomId,
   photoPath,
+  photoId,
 }: ProductTagEditorProps) {
   const photo = useRoomPhoto(photoPath)
 
@@ -115,11 +118,15 @@ export default function ProductTagEditor({
     try {
       setCurrentUserId(await signedInUserId())
 
-      const { data, error } = await supabase
+      const query = supabase
         .from('product_tags')
         .select(TAG_COLUMNS)
         .eq('room_id', roomId)
-        .order('id', { ascending: true })
+
+      // Only the markers on this photograph.
+      const { data, error } = await (
+        photoId ? query.eq('photo_id', photoId) : query.is('photo_id', null)
+      ).order('id', { ascending: true })
 
       if (error) throw error
 
@@ -132,7 +139,7 @@ export default function ProductTagEditor({
     } finally {
       setLoading(false)
     }
-  }, [roomId])
+  }, [roomId, photoId])
 
   useEffect(() => {
     void loadTags()
@@ -209,6 +216,7 @@ export default function ProductTagEditor({
         .from('product_tags')
         .insert({
           room_id: roomId,
+          photo_id: photoId,
           owner_id: userId,
           x_pct: position.x,
           y_pct: position.y,

@@ -1,18 +1,21 @@
 import { useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
-import { explain } from './lib/errors'
+import { explain, PlainError } from './lib/errors'
 import { signedInUserId } from './lib/signedInUserId'
 import { supabase } from './lib/supabase'
 import {
+  addExtraPhotos,
+  MAX_ROOM_PHOTOS,
   PHOTO_TYPES,
   photoProblem,
-  removeUnusedPhoto,
-  uploadRoomPhoto,
+  removeUnusedPhotos,
+  uploadRoomPhotos,
 } from './lib/roomPhotos'
 import { ROOM_CATEGORIES } from './lib/roomCategories'
 
 type CreateRoomPostProps = {
-  onRoomCreated?: () => void
+  // warning: what could not be saved, or empty.
+  onRoomCreated?: (warning: string) => void
 }
 
 export default function CreateRoomPost({
@@ -20,25 +23,13 @@ export default function CreateRoomPost({
 }: CreateRoomPostProps) {
   const [title, setTitle] = useState('')
   const [category, setCategory] = useState('Living Room')
-  const [file, setFile] = useState<File | null>(null)
+  const [files, setFiles] = useState<File[]>([])
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
 
-  function selectFile(event: ChangeEvent<HTMLInputElement>) {
-    const selected = event.target.files?.[0] ?? null
-
-    setFile(selected)
+  function selectFiles(event: ChangeEvent<HTMLInputElement>) {
+    setFiles([...(event.target.files ?? [])])
     setMessage('')
-  }
-
-  function finish(savedTitle: string) {
-    setMessage(`Success! Your room "${savedTitle}" was created.`)
-
-    setTitle('')
-    setCategory('Living Room')
-    setFile(null)
-
-    onRoomCreated?.()
   }
 
   async function createRoom(event: FormEvent<HTMLFormElement>) {
@@ -56,12 +47,17 @@ export default function CreateRoomPost({
       return
     }
 
-    if (!file) {
+    if (files.length === 0) {
       setMessage('Please select a photograph.')
       return
     }
 
-    const problem = photoProblem(file)
+    if (files.length > MAX_ROOM_PHOTOS) {
+      setMessage(`Please select at most ${MAX_ROOM_PHOTOS} photographs.`)
+      return
+    }
+
+    const problem = files.map(photoProblem).find(Boolean)
 
     if (problem) {
       setMessage(problem)
@@ -71,63 +67,79 @@ export default function CreateRoomPost({
     setSaving(true)
     setMessage('Creating your room post...')
 
-    let uploadedPath: string | null = null
-
     try {
       const userId = await signedInUserId()
 
-      // Step 1: Upload the photograph.
-      uploadedPath = await uploadRoomPhoto(userId, file)
+      // Step 1: Upload the photographs.
+      const paths = await uploadRoomPhotos(userId, files, setMessage)
 
-      // Step 2: Save the room database record.
-      const { error: databaseError } = await supabase
-        .from('rooms')
-        .insert({
-          owner_id: userId,
-          title: cleanTitle,
-          category,
-          photo_path: uploadedPath,
-        })
+      // Step 2: Save the room with its first photograph.
+      const roomId = await saveRoom(userId, cleanTitle, paths)
 
-      if (databaseError) throw databaseError
+      // Step 3: Add the other photographs. The room is complete without them.
+      let warning = ''
 
-      finish(cleanTitle)
-    } catch (error) {
-      const text = explain('Your room could not be created.', error)
-
-      if (!uploadedPath) {
-        setMessage(text)
-        return
-      }
-
-      // A dropped connection can lose the reply after the room was saved, so
-      // check before removing its photograph.
-      const { data: savedRoom, error: checkError } = await supabase
-        .from('rooms')
-        .select('id')
-        .eq('photo_path', uploadedPath)
-        .limit(1)
-        .maybeSingle()
-
-      if (savedRoom) {
-        finish(cleanTitle)
-        return
-      }
-
-      if (checkError) {
-        console.error('Unable to check the room:', checkError)
-        setMessage(
-          `${text} Look in My Rooms first, in case it was saved after all.`
+      try {
+        await addExtraPhotos(roomId, paths.slice(1))
+      } catch (error) {
+        warning = explain(
+          'Your room was created with its first photograph only. Add the others with Photos in My Rooms.',
+          error
         )
-        return
       }
 
-      await removeUnusedPhoto(uploadedPath)
+      setTitle('')
+      setCategory('Living Room')
+      setFiles([])
+      setMessage(warning || `Success! Your room "${cleanTitle}" was created.`)
 
-      setMessage(text)
+      onRoomCreated?.(warning)
+    } catch (error) {
+      setMessage(explain('Your room could not be created.', error))
     } finally {
       setSaving(false)
     }
+  }
+
+  // Returns the new room's id. If the room isn't saved, its photos are removed.
+  async function saveRoom(
+    userId: string,
+    cleanTitle: string,
+    paths: string[]
+  ): Promise<string> {
+    const { data: room, error } = await supabase
+      .from('rooms')
+      .insert({
+        owner_id: userId,
+        title: cleanTitle,
+        category,
+        photo_path: paths[0],
+      })
+      .select('id')
+      .single()
+
+    if (room) return room.id
+
+    // A dropped connection can lose the reply after the room was saved, so
+    // check before removing its photographs.
+    const { data: savedRoom, error: checkError } = await supabase
+      .from('rooms')
+      .select('id')
+      .eq('photo_path', paths[0])
+      .limit(1)
+      .maybeSingle()
+
+    if (savedRoom) return savedRoom.id
+
+    if (checkError) {
+      console.error('Unable to create or check the room:', error, checkError)
+      throw new PlainError(
+        'RoomFolk could not confirm that your room was created. Look in My Rooms before you try again.'
+      )
+    }
+
+    await removeUnusedPhotos(paths)
+    throw error
   }
 
   return (
@@ -196,14 +208,15 @@ export default function CreateRoomPost({
         </select>
 
         <label htmlFor="room-post-photo">
-          Room Photograph
+          Room Photographs (up to {MAX_ROOM_PHOTOS})
         </label>
 
         <input
           id="room-post-photo"
           type="file"
           accept={PHOTO_TYPES.join(',')}
-          onChange={selectFile}
+          onChange={selectFiles}
+          multiple
           required
           style={{
             display: 'block',
@@ -211,6 +224,13 @@ export default function CreateRoomPost({
             marginBottom: '16px',
           }}
         />
+
+        {files.length > 1 && (
+          <p style={{ marginBottom: '16px' }}>
+            {files.length} photographs selected. The first is{' '}
+            {files[0].name}, and it is the one people see first.
+          </p>
+        )}
 
         <button
           type="submit"

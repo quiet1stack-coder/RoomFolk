@@ -1,9 +1,11 @@
 # Rooms
 
-Tested on a local copy of the RoomFolk database. Run after `launch-safety` and `social`.
+Tested on a local copy of the RoomFolk database. Run after `launch-safety` (1 to 5) and `social`.
 
 | Order | File | What it does | Undo |
 | --- | --- | --- | --- |
-| 1 | `1-edit-delete-rooms.sql` | Lists the photos of deleted rooms and replaced photos so the app can remove the files, keeps a reported photo until the report is reviewed, and shows admins what changed since a report. | `1-undo.sql` |
+| 1 | `1-edit-delete-rooms.sql` | Lists the photos of deleted rooms and replaced photos so the app can remove the files, keeps a reported photo until the report is reviewed, and shows admins what changed since a report. Applied to RoomFolk Dev 2027-01-02. | `1-undo.sql` |
+| 2 | `2-several-photos.sql` | Several photos in one room, each with its own furniture markers. Extends photo access, clean-up and reports to every photo. | `2-undo.sql` (drops the extra photos and their markers, so run it first and ask before using it) |
 
-Script 1 was applied to RoomFolk Dev on 2027-01-02.
+A room's first photo is in `rooms.photo_path`. `room_photos` holds the second photo onwards, and
+`product_tags.photo_id` is empty for markers on the first photo.

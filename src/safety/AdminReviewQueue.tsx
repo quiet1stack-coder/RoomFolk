@@ -27,6 +27,7 @@ type Report = {
   // What the owner changed after the report was sent.
   current_title: string | null;
   photo_replaced: boolean;
+  extra_photo_paths: string[];
 };
 
 type Decision = "dismiss" | "hide_room" | "restore_room";
@@ -160,10 +161,13 @@ export default function AdminReviewQueue() {
       {reports?.map((report) => (
         <article key={report.id} className="rf-report">
           <div className="rf-report-photo">
-            {report.photo_path ? (
-              <ReportPhoto path={report.photo_path} title={report.room_title} />
-            ) : (
-              "No photograph"
+            {!report.photo_path && "No photograph"}
+
+            {[report.photo_path, ...report.extra_photo_paths].map(
+              (path) =>
+                path && (
+                  <ReportPhoto key={path} path={path} title={report.room_title} />
+                )
             )}
           </div>
 
@@ -205,8 +209,8 @@ export default function AdminReviewQueue() {
 
             {report.photo_replaced && (
               <p>
-                <strong>Photo:</strong> replaced since this report. The reported
-                photo is shown here.
+                <strong>Photos:</strong> changed since this report. The photos
+                as they were reported are shown here.
               </p>
             )}
 

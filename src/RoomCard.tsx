@@ -5,7 +5,7 @@ import type { Room } from "./lib/rooms";
 import type { Links } from "./lib/useLinks";
 import LinkButton from "./LinkButton";
 import RoomComments from "./RoomComments";
-import RoomPhoto from "./RoomPhoto";
+import RoomGallery from "./RoomGallery";
 import SafetyActions from "./safety/SafetyActions";
 
 type RoomCardProps = {
@@ -15,10 +15,7 @@ type RoomCardProps = {
   onBlocked: () => void;
 };
 
-const percent = (value: number) =>
-  `${Math.min(100, Math.max(0, Number(value) || 0))}%`;
-
-// One post: creator, photo with furniture markers, shop links, save, comments.
+// One post: creator, photos with furniture markers, shop links, save, comments.
 export default function RoomCard({
   room,
   saves,
@@ -54,24 +51,11 @@ export default function RoomCard({
         <span className="rf-muted">{room.category}</span>
       </header>
 
-      <RoomPhoto path={room.photo_path} title={room.title}>
-        {room.product_tags.map((tag) => (
-          <button
-            key={tag.id}
-            type="button"
-            className="rf-marker"
-            title={tag.name}
-            aria-label={`View ${tag.name}`}
-            aria-pressed={tag.id === selectedTagId}
-            onClick={() =>
-              setSelectedTagId(tag.id === selectedTagId ? null : tag.id)
-            }
-            style={{ left: percent(tag.x_pct), top: percent(tag.y_pct) }}
-          >
-            {tag.id === selectedTagId ? "✓" : "+"}
-          </button>
-        ))}
-      </RoomPhoto>
+      <RoomGallery
+        room={room}
+        selectedTagId={selectedTagId}
+        onSelectTag={setSelectedTagId}
+      />
 
       <div className="rf-card-body">
         <h3>{room.title}</h3>

@@ -209,9 +209,9 @@ export default function App() {
             />
 
             <CreateRoomPost
-              onRoomCreated={() => {
+              onRoomCreated={(warning) => {
                 setRoomsRefreshKey((current) => current + 1);
-                setMessage("Room created successfully.");
+                setMessage(warning || "Room created successfully.");
                 setPage("rooms");
               }}
             />
