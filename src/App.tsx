@@ -20,9 +20,11 @@ import {
 } from "./lib/router";
 import type { Route } from "./lib/router";
 import { supabase } from "./lib/supabase";
+import { useNewNotifications } from "./lib/useNewNotifications";
 import { useOnline } from "./lib/useOnline";
 
 import CreateRoomPost from "./CreateRoomPost";
+import Notifications from "./Notifications";
 import MyRooms from "./MyRooms";
 import Community from "./Community";
 import Followers from "./Followers";
@@ -59,6 +61,7 @@ const pageTitles: Record<Route["page"], string> = {
   create: "Create room",
   rooms: "My rooms",
   profile: "My profile",
+  notifications: "Notifications",
   review: "Review reports",
   developer: "Developer tools",
   missing: "Page not found",
@@ -76,6 +79,7 @@ const navigation: {
 }[] = [
   { id: "home", label: "Home", icon: "🏠" },
   { id: "search", label: "Search", icon: "🔎" },
+  { id: "notifications", label: "Notifications", icon: "🔔" },
   { id: "create", label: "Create Room", icon: "➕" },
   { id: "rooms", label: "My Rooms", icon: "🛋️" },
   { id: "profile", label: "My Profile", icon: "👤" },
@@ -98,6 +102,7 @@ export default function App() {
   const [checkedSignIn, setCheckedSignIn] = useState(false);
   const online = useOnline();
   const isAdmin = useIsAdmin(user?.id);
+  const notifications = useNewNotifications(user?.id);
 
   const entry = useEntry();
   const { page } = entry.route;
@@ -307,6 +312,11 @@ export default function App() {
 
             <MyRooms refreshKey={roomsRefreshKey} />
           </section>
+        );
+
+      case "notifications":
+        return (
+          <Notifications key={entry.key} onSeen={notifications.refresh} />
         );
 
       case "profile":
@@ -608,6 +618,14 @@ export default function App() {
                   onClick={() => navigate({ page: item.id })}
                 >
                   {item.icon} {item.label}
+                  {item.id === "notifications" && notifications.count > 0 && (
+                    <>
+                      {" "}
+                      <span className="rf-count">
+                        {notifications.count} new
+                      </span>
+                    </>
+                  )}
                 </button>
               ))}
 

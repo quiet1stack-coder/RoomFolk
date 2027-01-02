@@ -18,6 +18,7 @@ export type Room = {
   category: string;
   photo_path: string | null;
   created_at: string;
+  like_count: number;
   product_tags: ProductTag[];
   creatorName: string | null;
   creatorAvatar: string | null;
@@ -41,7 +42,7 @@ export type RoomSource =
   | { kind: "search"; text: string };
 
 const roomColumns =
-  "id, owner_id, title, category, photo_path, created_at, " +
+  "id, owner_id, title, category, photo_path, created_at, like_count, " +
   "product_tags(id, x_pct, y_pct, name, retailer, product_url)";
 
 function startQuery(source: RoomSource) {

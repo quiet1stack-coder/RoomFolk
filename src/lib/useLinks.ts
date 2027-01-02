@@ -4,10 +4,11 @@ import { explain } from "./errors";
 import { signedInUserId } from "./signedInUserId";
 import { supabase } from "./supabase";
 
-// The signed-in person's own saves and follows. Both tables are a list of
-// links from that person to something else, so they share this code.
+// The signed-in person's own saves, likes and follows. Each table is a list
+// of links from that person to something else, so they share this code.
 const sources = {
   saved_rooms: { owner: "user_id", target: "room_id" },
+  room_likes: { owner: "user_id", target: "room_id" },
   follows: { owner: "follower_id", target: "creator_id" },
 } as const;
 
@@ -93,7 +94,7 @@ export function useLinks(
               .delete()
               .eq(owner, currentUserId)
               .eq(target, id)
-          : // The database fills in who is saving or following.
+          : // The database fills in who is saving, liking or following.
             await supabase
               .from(table)
               .insert(
