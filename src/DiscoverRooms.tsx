@@ -7,7 +7,32 @@ import {
 } from "react";
 
 import { supabase } from "./lib/supabase";
+import { useLinks } from "./lib/useLinks";
 import CreatorProfilePage from "./CreatorProfilePage";
+import FollowedCreators from "./FollowedCreators";
+import LinkButton from "./LinkButton";
+import RoomComments from "./RoomComments";
+
+type View = "all" | "saved" | "following";
+
+const views: { id: View; label: string; empty: string }[] = [
+  {
+    id: "all",
+    label: "All Rooms",
+    empty: "No rooms match the selected category.",
+  },
+  {
+    id: "saved",
+    label: "Saved",
+    empty: "No saved rooms to show here. Choose Save on a room to keep it.",
+  },
+  {
+    id: "following",
+    label: "Following",
+    empty:
+      "No rooms from creators you follow. Open a creator's page to follow them.",
+  },
+];
 
 type PublicRoom = {
   id: string;
@@ -64,6 +89,11 @@ export default function DiscoverRooms() {
     useState<string | null>(null);
 
   const [selectedCategory, setSelectedCategory] = useState("All Rooms");
+
+  const [view, setView] = useState<View>("all");
+
+  const saves = useLinks("saved_rooms", "saved rooms");
+  const follows = useLinks("follows", "follows");
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -274,20 +304,36 @@ export default function DiscoverRooms() {
     : "All Rooms";
 
   const filteredRooms = useMemo(() => {
-    if (effectiveCategory === "All Rooms") {
-      return rooms;
-    }
-
     return rooms.filter(
-      (room) => room.category === effectiveCategory
+      (room) =>
+        (effectiveCategory === "All Rooms" ||
+          room.category === effectiveCategory) &&
+        (view !== "saved" || saves.ids.has(room.id)) &&
+        (view !== "following" || follows.ids.has(room.owner_id))
     );
-  }, [rooms, effectiveCategory]);
+  }, [rooms, effectiveCategory, view, saves.ids, follows.ids]);
 
   // Display the selected creator profile.
   if (selectedCreatorId) {
     return (
       <CreatorProfilePage
         creatorId={selectedCreatorId}
+        actions={
+          <>
+            <LinkButton
+              links={follows}
+              id={selectedCreatorId}
+              kind="follow"
+              name="this creator"
+            />
+
+            {follows.error && (
+              <p role="alert" style={{ color: "#b91c1c" }}>
+                {follows.error}
+              </p>
+            )}
+          </>
+        }
         onBack={() => setSelectedCreatorId(null)}
       />
     );
@@ -309,6 +355,51 @@ export default function DiscoverRooms() {
       <p style={{ color: "#475569" }}>
         Explore inspiring spaces and shop the furniture you love.
       </p>
+
+      <div
+        role="group"
+        aria-label="Choose which rooms to show"
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          gap: "8px",
+          margin: "16px 0",
+        }}
+      >
+        {views.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className={`rf-nav-button ${
+              view === item.id ? "active" : ""
+            }`}
+            aria-pressed={view === item.id}
+            onClick={() => setView(item.id)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {[saves.error, follows.error].map(
+        (linkError) =>
+          linkError && (
+            <p
+              key={linkError}
+              role="alert"
+              style={{ color: "#b91c1c", marginBottom: "12px" }}
+            >
+              {linkError}
+            </p>
+          )
+      )}
+
+      {view === "following" && (
+        <FollowedCreators
+          follows={follows}
+          onOpenCreator={setSelectedCreatorId}
+        />
+      )}
 
       <div
         style={{
@@ -400,7 +491,7 @@ export default function DiscoverRooms() {
         !error &&
         rooms.length > 0 &&
         filteredRooms.length === 0 && (
-          <p>No rooms match the selected category.</p>
+          <p>{views.find((item) => item.id === view)?.empty}</p>
         )}
 
       <div
@@ -697,6 +788,20 @@ export default function DiscoverRooms() {
                     </button>
                   </div>
                 )}
+
+                <LinkButton
+                  links={saves}
+                  id={room.id}
+                  kind="save"
+                  name={room.title}
+                />
+
+                <RoomComments
+                  roomId={room.id}
+                  roomOwnerId={room.owner_id}
+                  roomTitle={room.title}
+                  currentUserId={saves.userId}
+                />
               </div>
             </article>
           );

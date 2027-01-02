@@ -1,0 +1,335 @@
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import type { FormEvent } from "react";
+
+import { supabase } from "./lib/supabase";
+
+type RoomComment = {
+  id: string;
+  author_id: string;
+  body: string;
+  created_at: string;
+};
+
+type RoomCommentsProps = {
+  roomId: string;
+  roomOwnerId: string;
+  roomTitle: string;
+  currentUserId: string | null;
+};
+
+const maxLength = 1000;
+const pageSize = 50;
+
+const linkButtonStyle = {
+  padding: "6px 0",
+  border: "none",
+  background: "transparent",
+  color: "#334155",
+  cursor: "pointer",
+  textDecoration: "underline",
+  fontSize: "14px",
+} as const;
+
+export default function RoomComments({
+  roomId,
+  roomOwnerId,
+  roomTitle,
+  currentUserId,
+}: RoomCommentsProps) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+
+  return (
+    <div style={{ marginTop: "14px" }}>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        aria-label={`${open ? "Hide" : "Show"} comments on ${roomTitle}`}
+        onClick={() => setOpen((current) => !current)}
+        style={{ ...linkButtonStyle, color: "#1d4ed8", fontWeight: 700 }}
+      >
+        💬 {open ? "Hide comments" : "Comments"}
+      </button>
+
+      <div id={panelId}>
+        {open && (
+          <CommentPanel
+            roomId={roomId}
+            roomOwnerId={roomOwnerId}
+            currentUserId={currentUserId}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function CommentPanel({
+  roomId,
+  roomOwnerId,
+  currentUserId,
+}: Omit<RoomCommentsProps, "roomTitle">) {
+  const [comments, setComments] = useState<RoomComment[]>([]);
+  const [names, setNames] = useState<Record<string, string>>({});
+  const [hasOlder, setHasOlder] = useState(false);
+
+  const [draft, setDraft] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
+  const [posting, setPosting] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [message, setMessage] = useState("");
+
+  const inputId = useId();
+  const requestId = useRef(0);
+
+  // Newest first. Asks for one extra to learn whether older ones exist.
+  const loadComments = useCallback(
+    async (count: number) => {
+      const request = ++requestId.current;
+      const isCurrent = () => request === requestId.current;
+
+      try {
+        const { data, error } = await supabase
+          .from("comments")
+          .select("id, author_id, body, created_at")
+          .eq("room_id", roomId)
+          .order("created_at", { ascending: false })
+          .order("id")
+          .limit(count + 1);
+
+        if (error) throw error;
+
+        const rows = ((data ?? []) as RoomComment[]).slice(0, count);
+        const authorIds = [...new Set(rows.map((row) => row.author_id))];
+
+        const { data: profiles, error: profileError } = authorIds.length
+          ? await supabase
+              .from("profiles")
+              .select("id, username")
+              .in("id", authorIds)
+          : { data: [], error: null };
+
+        // Comments are still worth showing without their names.
+        if (profileError) {
+          console.error("Comment names unavailable:", profileError.message);
+        }
+
+        if (!isCurrent()) return;
+
+        setNames(
+          Object.fromEntries(
+            (profiles ?? []).map((profile) => [
+              profile.id,
+              profile.username,
+            ])
+          )
+        );
+        setComments(rows);
+        setHasOlder((data ?? []).length > count);
+        setLoaded(true);
+      } catch (err) {
+        if (!isCurrent()) return;
+
+        console.error("Unable to load comments:", err);
+        setMessage("Comments could not be loaded.");
+      } finally {
+        if (isCurrent()) setLoading(false);
+      }
+    },
+    [roomId]
+  );
+
+  useEffect(() => {
+    void loadComments(pageSize);
+
+    return () => {
+      requestId.current += 1;
+    };
+  }, [loadComments]);
+
+  async function postComment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const body = draft.trim();
+    if (!body || posting) return;
+
+    setPosting(true);
+    setMessage("");
+
+    try {
+      // The database fills in the author and time.
+      const { error } = await supabase
+        .from("comments")
+        .insert({ room_id: roomId, body });
+
+      if (error) throw error;
+
+      setDraft("");
+      await loadComments(Math.max(pageSize, comments.length + 1));
+    } catch (err) {
+      console.error("Unable to post comment:", err);
+      setMessage(
+        "Your comment could not be posted. The room may no longer be published."
+      );
+    } finally {
+      setPosting(false);
+    }
+  }
+
+  async function deleteComment(comment: RoomComment) {
+    if (!window.confirm("Delete this comment? This cannot be undone.")) {
+      return;
+    }
+
+    setDeletingId(comment.id);
+    setMessage("");
+
+    try {
+      const { error } = await supabase
+        .from("comments")
+        .delete()
+        .eq("id", comment.id);
+
+      if (error) throw error;
+
+      setComments((current) =>
+        current.filter((item) => item.id !== comment.id)
+      );
+    } catch (err) {
+      console.error("Unable to delete comment:", err);
+      setMessage("The comment could not be deleted. Please try again.");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  return (
+    <div
+      style={{
+        marginTop: "8px",
+        padding: "14px",
+        background: "#f8fafc",
+        border: "1px solid #cbd5e1",
+        borderRadius: "12px",
+        textAlign: "left",
+      }}
+    >
+      <form onSubmit={(event) => void postComment(event)}>
+        <label
+          htmlFor={inputId}
+          style={{ fontWeight: 700, fontSize: "14px" }}
+        >
+          Add a comment
+        </label>
+
+        <textarea
+          id={inputId}
+          value={draft}
+          maxLength={maxLength}
+          rows={2}
+          onChange={(event) => setDraft(event.target.value)}
+          style={{
+            display: "block",
+            width: "100%",
+            boxSizing: "border-box",
+            margin: "6px 0 8px",
+            padding: "10px",
+            border: "1px solid #94a3b8",
+            borderRadius: "8px",
+            resize: "vertical",
+            font: "inherit",
+            fontSize: "15px",
+          }}
+        />
+
+        <button
+          type="submit"
+          className="rf-primary-button"
+          disabled={posting || !draft.trim()}
+        >
+          {posting ? "Posting..." : "Post Comment"}
+        </button>
+      </form>
+
+      {message && (
+        <p role="alert" style={{ color: "#b91c1c", marginTop: "10px" }}>
+          {message}
+        </p>
+      )}
+
+      {loading && <p style={{ marginTop: "12px" }}>Loading comments...</p>}
+
+      {loaded && comments.length === 0 && (
+        <p style={{ marginTop: "12px", color: "#475569" }}>
+          No comments yet.
+        </p>
+      )}
+
+      <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        {comments.map((comment) => {
+          const canDelete =
+            currentUserId !== null &&
+            (comment.author_id === currentUserId ||
+              roomOwnerId === currentUserId);
+
+          return (
+            <li
+              key={comment.id}
+              style={{
+                marginTop: "12px",
+                paddingTop: "12px",
+                borderTop: "1px solid #e2e8f0",
+              }}
+            >
+              <p style={{ fontSize: "14px", color: "#475569" }}>
+                <strong style={{ color: "#0f172a" }}>
+                  {names[comment.author_id] ?? "RoomFolk member"}
+                </strong>{" "}
+                <time dateTime={comment.created_at}>
+                  {new Date(comment.created_at).toLocaleString(undefined, {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })}
+                </time>
+              </p>
+
+              <p
+                style={{
+                  margin: "4px 0 0",
+                  fontSize: "15px",
+                  whiteSpace: "pre-wrap",
+                  overflowWrap: "anywhere",
+                }}
+              >
+                {comment.body}
+              </p>
+
+              {canDelete && (
+                <button
+                  type="button"
+                  disabled={deletingId === comment.id}
+                  onClick={() => void deleteComment(comment)}
+                  style={linkButtonStyle}
+                >
+                  {deletingId === comment.id ? "Deleting..." : "Delete"}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      {hasOlder && (
+        <button
+          type="button"
+          onClick={() => void loadComments(comments.length + pageSize)}
+          style={{ ...linkButtonStyle, marginTop: "10px" }}
+        >
+          Show older comments
+        </button>
+      )}
+    </div>
+  );
+}
