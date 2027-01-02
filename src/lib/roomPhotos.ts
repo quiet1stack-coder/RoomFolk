@@ -44,13 +44,12 @@ export function photoProblem(file: File): string | null {
   return null
 }
 
-// Uploads one photo under a new name and returns its path. A replacement never
-// reuses the old name, so the room keeps working if a later step fails.
-async function uploadRoomPhoto(
-  userId: string,
-  file: File
-): Promise<string> {
-  // Remove hidden details, such as GPS position, before uploading.
+// Makes a chosen file ready to upload, without hidden details such as GPS position.
+export async function prepareRoomPhoto(file: File): Promise<Blob> {
+  const problem = photoProblem(file)
+
+  if (problem) throw new PlainError(problem)
+
   const photo = await preparePhoto(file)
 
   if (photo.size > MAX_UPLOAD_SIZE) {
@@ -59,6 +58,12 @@ async function uploadRoomPhoto(
     )
   }
 
+  return photo
+}
+
+// Uploads one photo under a new name and returns its path. A replacement never
+// reuses the old name, so the room keeps working if a later step fails.
+async function uploadRoomPhoto(userId: string, photo: Blob): Promise<string> {
   const path = `${userId}/${crypto.randomUUID()}.jpg`
 
   const { error } = await supabase.storage
@@ -73,21 +78,23 @@ async function uploadRoomPhoto(
   return path
 }
 
-// Uploads several photos. If one fails, none are kept.
-export async function uploadRoomPhotos(
+// Uploads photos made by prepareRoomPhoto. If one fails, none are kept.
+export async function uploadPreparedPhotos(
   userId: string,
-  files: File[],
-  onProgress: (text: string) => void
+  photos: Blob[],
+  onProgress: (text: string) => void = () => {}
 ): Promise<string[]> {
   const paths: string[] = []
 
   try {
-    for (const file of files) {
-      if (files.length > 1) {
-        onProgress(`Uploading photograph ${paths.length + 1} of ${files.length}...`)
+    for (const photo of photos) {
+      if (photos.length > 1) {
+        onProgress(
+          `Uploading photograph ${paths.length + 1} of ${photos.length}...`
+        )
       }
 
-      paths.push(await uploadRoomPhoto(userId, file))
+      paths.push(await uploadRoomPhoto(userId, photo))
     }
 
     return paths
@@ -95,6 +102,19 @@ export async function uploadRoomPhotos(
     await removeUnusedPhotos(paths)
     throw error
   }
+}
+
+// Prepares and uploads chosen files.
+export async function uploadRoomPhotos(
+  userId: string,
+  files: File[],
+  onProgress?: (text: string) => void
+): Promise<string[]> {
+  const photos: Blob[] = []
+
+  for (const file of files) photos.push(await prepareRoomPhoto(file))
+
+  return uploadPreparedPhotos(userId, photos, onProgress)
 }
 
 // Saves uploaded photos as a room's extra photos.

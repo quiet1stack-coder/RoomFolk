@@ -36,11 +36,7 @@ async function replacePhoto(
   file: File,
   hidden: boolean
 ) {
-  const [path] = await uploadRoomPhotos(
-    await signedInUserId(),
-    [file],
-    () => {}
-  )
+  const [path] = await uploadRoomPhotos(await signedInUserId(), [file])
 
   const table = photo.id ? 'room_photos' : 'rooms'
 

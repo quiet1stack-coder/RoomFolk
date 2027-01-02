@@ -144,6 +144,13 @@ export default function App() {
 
   const [roomsRefreshKey, setRoomsRefreshKey] = useState(0);
 
+  // Whose Create Room page has been opened since the app started.
+  const [createFor, setCreateFor] = useState<string | null>(null);
+
+  if (page === "create" && user && createFor !== user.id) {
+    setCreateFor(user.id);
+  }
+
   // True while signing out on purpose, so only other endings are explained.
   const leaving = useRef(false);
 
@@ -279,24 +286,8 @@ export default function App() {
         return <Community entry={entry} />;
 
       case "create":
-        return (
-          <section>
-            <h2>Create Room</h2>
-
-            <ProfileReminder
-              userId={user!.id}
-              onOpenProfile={() => navigate({ page: "profile" })}
-            />
-
-            <CreateRoomPost
-              onRoomCreated={(warning) => {
-                setRoomsRefreshKey((current) => current + 1);
-                navigate({ page: "rooms" });
-                say(warning || "Room created successfully.");
-              }}
-            />
-          </section>
-        );
+        // Shown by the part that stays open below.
+        return null;
 
       case "rooms":
         return (
@@ -654,6 +645,34 @@ export default function App() {
               >
                 {renderPage()}
               </ErrorBoundary>
+
+              {createFor === user.id && (
+                // Kept while you visit other pages, so unsaved photos and tags
+                // are still there when you come back.
+                <section key={user.id} hidden={page !== "create"}>
+                  <ErrorBoundary>
+                    <h2>Create Room</h2>
+
+                    <ProfileReminder
+                      userId={user.id}
+                      onOpenProfile={() => navigate({ page: "profile" })}
+                    />
+
+                    <CreateRoomPost
+                      onRoomCreated={(text) => {
+                        setRoomsRefreshKey((current) => current + 1);
+
+                        // Leave them where they are if they moved on meanwhile.
+                        if (currentEntry().route.page === "create") {
+                          navigate({ page: "rooms" });
+                        }
+
+                        say(text);
+                      }}
+                    />
+                  </ErrorBoundary>
+                </section>
+              )}
             </div>
           </div>
         </>
