@@ -73,6 +73,9 @@ const signInReasons: Record<string, string> = {
     "Too many attempts. Please wait a few minutes and try again.",
   over_email_send_rate_limit:
     "Too many emails were requested. Please wait a while and try again.",
+  email_address_not_authorized:
+    "RoomFolk can't send email to that address yet.",
+  same_password: "That is already your password. Please choose a new one.",
   signup_disabled: "New accounts can't be created right now.",
   user_banned: "This account can't sign in.",
 };

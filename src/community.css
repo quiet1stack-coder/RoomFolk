@@ -96,9 +96,16 @@
   font: inherit;
   font-weight: 700;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
 }
 
+.rf-title-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.rf-title-link:hover,
 .rf-name-button:hover {
   text-decoration: underline;
 }
@@ -256,6 +263,7 @@ a.rf-shop-item:hover {
 }
 
 .rf-name-button:focus-visible,
+.rf-title-link:focus-visible,
 .rf-marker:focus-visible,
 .rf-shop-item:focus-visible {
   outline: 3px solid #f59e0b;

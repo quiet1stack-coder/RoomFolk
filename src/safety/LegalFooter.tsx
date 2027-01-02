@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import { restoreAddress } from "../lib/router";
 import { legalPages } from "./legalPages";
 import "./safety.css";
 
@@ -11,8 +12,14 @@ export default function LegalFooter() {
   const [page, setPage] = useState(currentPage);
   const dialog = useRef<HTMLDialogElement>(null);
 
+  // True when a link inside RoomFolk opened this page, so Back closes it.
+  const openedHere = useRef(false);
+
   useEffect(() => {
-    const update = () => setPage(currentPage());
+    const update = () => {
+      openedHere.current = true;
+      setPage(currentPage());
+    };
 
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
@@ -31,11 +38,12 @@ export default function LegalFooter() {
     // The Back button may already have moved on from this page.
     if (!currentPage()) return;
 
-    window.history.replaceState(
-      null,
-      "",
-      window.location.pathname + window.location.search
-    );
+    if (openedHere.current) {
+      window.history.back();
+      return;
+    }
+
+    restoreAddress();
     setPage(undefined);
   }
 

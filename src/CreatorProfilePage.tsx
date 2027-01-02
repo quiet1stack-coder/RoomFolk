@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { explain } from "./lib/errors";
+import { goBack } from "./lib/router";
 import { supabase } from "./lib/supabase";
 import type { Creator } from "./lib/rooms";
 import type { Links } from "./lib/useLinks";
@@ -13,8 +14,6 @@ type CreatorProfilePageProps = {
   creatorId: string;
   saves: Links;
   follows: Links;
-  onBack: () => void;
-  onOpenCreator: (creatorId: string) => void;
   onBlocked: () => void;
 };
 
@@ -23,12 +22,11 @@ export default function CreatorProfilePage({
   creatorId,
   saves,
   follows,
-  onBack,
-  onOpenCreator,
   onBlocked,
 }: CreatorProfilePageProps) {
   // Undefined until loaded, and null when the creator has no profile.
   const [profile, setProfile] = useState<Creator | null>();
+  const [blocked, setBlocked] = useState(false);
   const [roomCount, setRoomCount] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -62,6 +60,29 @@ export default function CreatorProfilePage({
         return;
       }
 
+      // A link can lead to someone who is blocked, in either direction. Search
+      // already leaves those people out, so it gives the answer here.
+      if (profileResult.data) {
+        const { data, error: checkError } = await supabase
+          .rpc("search_creators", {
+            search_text: profileResult.data.username,
+          })
+          .select("id")
+          .eq("id", creatorId)
+          .maybeSingle();
+
+        if (!active) return;
+
+        if (checkError) {
+          setError(
+            explain("This creator's profile could not be loaded.", checkError)
+          );
+          return;
+        }
+
+        setBlocked(data === null);
+      }
+
       setError(null);
       setProfile(profileResult.data);
       setRoomCount(countResult.count);
@@ -74,9 +95,24 @@ export default function CreatorProfilePage({
     };
   }, [creatorId, attempt]);
 
+  if (blocked) {
+    return (
+      <section>
+        <button type="button" className="rf-secondary-button" onClick={goBack}>
+          ← Back
+        </button>
+
+        <p className="rf-list-end" role="status">
+          This creator's page isn't available. If you blocked them, you can
+          unblock them in My Profile.
+        </p>
+      </section>
+    );
+  }
+
   return (
     <section>
-      <button type="button" className="rf-secondary-button" onClick={onBack}>
+      <button type="button" className="rf-secondary-button" onClick={goBack}>
         ← Back
       </button>
 
@@ -137,7 +173,6 @@ export default function CreatorProfilePage({
         saves={saves}
         empty="This creator has no published rooms yet."
         layout="grid"
-        onOpenCreator={onOpenCreator}
         onBlocked={onBlocked}
       />
     </section>
