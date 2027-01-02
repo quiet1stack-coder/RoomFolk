@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 
 import { explain, PlainError } from "./lib/errors";
 import { supabase } from "./lib/supabase";
+import Avatar from "./Avatar";
 import LoadError from "./LoadError";
 import SafetyActions from "./safety/SafetyActions";
 
@@ -13,6 +14,8 @@ type RoomComment = {
   created_at: string;
   edited_at: string | null;
 };
+
+type Author = { username: string; avatar_path: string | null };
 
 type RoomCommentsProps = {
   roomId: string;
@@ -92,7 +95,7 @@ function CommentPanel({
   onOpenCreator,
 }: Omit<RoomCommentsProps, "roomTitle">) {
   const [comments, setComments] = useState<RoomComment[]>([]);
-  const [names, setNames] = useState<Record<string, string>>({});
+  const [authors, setAuthors] = useState<Record<string, Author>>({});
   const [hasOlder, setHasOlder] = useState(false);
 
   const [draft, setDraft] = useState("");
@@ -134,7 +137,7 @@ function CommentPanel({
         const { data: profiles, error: profileError } = authorIds.length
           ? await supabase
               .from("profiles")
-              .select("id, username")
+              .select("id, username, avatar_path")
               .in("id", authorIds)
           : { data: [], error: null };
 
@@ -145,12 +148,9 @@ function CommentPanel({
 
         if (!isCurrent()) return;
 
-        setNames(
+        setAuthors(
           Object.fromEntries(
-            (profiles ?? []).map((profile) => [
-              profile.id,
-              profile.username,
-            ])
+            (profiles ?? []).map((profile) => [profile.id, profile])
           )
         );
         setComments(rows);
@@ -338,6 +338,7 @@ function CommentPanel({
 
       <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
         {comments.map((comment) => {
+          const author = authors[comment.author_id];
           const isMine = comment.author_id === currentUserId;
           const isEditing = editing?.id === comment.id;
           const canDelete =
@@ -354,17 +355,22 @@ function CommentPanel({
               }}
             >
               <p style={{ fontSize: "14px", color: "#475569" }}>
-                {names[comment.author_id] && onOpenCreator ? (
+                <Avatar
+                  path={author?.avatar_path}
+                  name={author?.username}
+                  size={28}
+                />{" "}
+                {author?.username && onOpenCreator ? (
                   <button
                     type="button"
                     className="rf-name-button"
                     onClick={() => onOpenCreator(comment.author_id)}
                   >
-                    {names[comment.author_id]}
+                    {author?.username}
                   </button>
                 ) : (
                   <strong style={{ color: "#0f172a" }}>
-                    {names[comment.author_id] ?? "RoomFolk member"}
+                    {author?.username ?? "RoomFolk member"}
                   </strong>
                 )}{" "}
                 <time dateTime={comment.created_at}>
@@ -456,7 +462,7 @@ function CommentPanel({
 
               <SafetyActions
                 ownerId={comment.author_id}
-                ownerName={names[comment.author_id]}
+                ownerName={author?.username}
                 commentId={comment.id}
                 onBlocked={() =>
                   void loadComments(Math.max(pageSize, comments.length))

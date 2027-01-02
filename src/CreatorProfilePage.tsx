@@ -4,6 +4,7 @@ import { explain } from "./lib/errors";
 import { supabase } from "./lib/supabase";
 import type { Creator } from "./lib/rooms";
 import type { Links } from "./lib/useLinks";
+import Avatar from "./Avatar";
 import LinkButton from "./LinkButton";
 import LoadError from "./LoadError";
 import RoomList from "./RoomList";
@@ -40,7 +41,7 @@ export default function CreatorProfilePage({
       const [profileResult, countResult] = await Promise.all([
         supabase
           .from("profiles")
-          .select("id, username, bio")
+          .select("id, username, bio, avatar_path")
           .eq("id", creatorId)
           .maybeSingle(),
         supabase
@@ -101,6 +102,12 @@ export default function CreatorProfilePage({
         {profile && (
           <>
             <p className="rf-card-label">ROOMFOLK CREATOR</p>
+
+            <Avatar
+              path={profile.avatar_path}
+              name={profile.username}
+              size={96}
+            />
 
             <h2>{profile.username}</h2>
 

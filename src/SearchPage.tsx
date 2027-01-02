@@ -5,6 +5,7 @@ import { ROOM_CATEGORIES } from "./lib/roomCategories";
 import { searchCreators, searchItems } from "./lib/rooms";
 import type { Creator, ItemResult, Room } from "./lib/rooms";
 import type { Links } from "./lib/useLinks";
+import Avatar from "./Avatar";
 import LoadError from "./LoadError";
 import RoomCard, { ShopLink } from "./RoomCard";
 import RoomList from "./RoomList";
@@ -199,9 +200,7 @@ function CreatorAndItemResults({
                   className="rf-name-button"
                   onClick={() => onOpenCreator(creator.id)}
                 >
-                  <span className="rf-avatar" aria-hidden="true">
-                    {creator.username.charAt(0).toUpperCase()}
-                  </span>
+                  <Avatar path={creator.avatar_path} name={creator.username} />
                   {creator.username}
                 </button>
 
