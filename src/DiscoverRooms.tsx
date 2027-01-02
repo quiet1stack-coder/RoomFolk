@@ -6,6 +6,7 @@ import {
   useState,
 } from "react";
 
+import SafetyActions from "./safety/SafetyActions";
 import { supabase } from "./lib/supabase";
 import { useLinks } from "./lib/useLinks";
 import CreatorProfilePage from "./CreatorProfilePage";
@@ -335,6 +336,10 @@ export default function DiscoverRooms() {
           </>
         }
         onBack={() => setSelectedCreatorId(null)}
+        onBlocked={() => {
+          setSelectedCreatorId(null);
+          void loadPublicRooms();
+        }}
       />
     );
   }
@@ -703,6 +708,13 @@ export default function DiscoverRooms() {
                   {roomTags.length} furniture{" "}
                   {roomTags.length === 1 ? "tag" : "tags"}
                 </p>
+
+                <SafetyActions
+                  ownerId={room.owner_id}
+                  ownerName={creator?.username}
+                  roomId={room.id}
+                  onBlocked={() => void loadPublicRooms()}
+                />
 
                 {/* Product shopping card */}
                 {activeTag && (

@@ -1,0 +1,242 @@
+import { useEffect, useState } from "react";
+
+import { supabase } from "../lib/supabase";
+import { reportReasons } from "./reportReasons";
+import "./safety.css";
+
+type Report = {
+  id: string;
+  room_id: string | null;
+  room_title: string;
+  photo_path: string | null;
+  reason: string;
+  details: string | null;
+  status: "open" | "dismissed" | "room_hidden";
+  created_at: string;
+  resolved_at: string | null;
+  room_is_public: boolean | null;
+  room_hidden: boolean | null;
+  reported_username: string | null;
+  reporter_username: string | null;
+};
+
+type Decision = "dismiss" | "hide_room" | "restore_room";
+
+function ReportPhoto({ path, title }: { path: string; title: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    let created: string | null = null;
+
+    void supabase.storage
+      .from("room-photos")
+      .download(path)
+      .then(({ data }) => {
+        if (!active) return;
+
+        if (data) {
+          created = URL.createObjectURL(data);
+          setUrl(created);
+        } else {
+          setFailed(true);
+        }
+      });
+
+    return () => {
+      active = false;
+      if (created) URL.revokeObjectURL(created);
+    };
+  }, [path]);
+
+  if (url) return <img src={url} alt={title} />;
+
+  return <span>{failed ? "Photograph unavailable" : "Loading..."}</span>;
+}
+
+function roomState(report: Report) {
+  if (!report.room_id) return "Deleted";
+  if (report.room_hidden) return "Hidden by an admin";
+  return report.room_is_public ? "Published" : "Not published";
+}
+
+export default function AdminReviewQueue() {
+  const [showResolved, setShowResolved] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [reports, setReports] = useState<Report[] | null>(null);
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    void supabase
+      .rpc("admin_list_reports", { show_resolved: showResolved })
+      .then(({ data, error: loadError }) => {
+        if (!active) return;
+
+        if (loadError) {
+          setError(`Unable to load reports: ${loadError.message}`);
+        } else {
+          setReports(data as Report[]);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [showResolved, refreshKey]);
+
+  function show(resolved: boolean) {
+    if (resolved === showResolved) return;
+    setReports(null);
+    setError("");
+    setShowResolved(resolved);
+  }
+
+  async function decide(report: Report, decision: Decision) {
+    setSavingId(report.id);
+    setError("");
+
+    const { error: reviewError } = await supabase.rpc("admin_review_report", {
+      report_id: report.id,
+      decision,
+    });
+
+    setSavingId(null);
+
+    if (reviewError) {
+      setError(`Unable to save your decision: ${reviewError.message}`);
+      return;
+    }
+
+    setRefreshKey((current) => current + 1);
+  }
+
+  return (
+    <section>
+      <h2>Review Reports</h2>
+
+      <div className="rf-dialog-buttons">
+        <button
+          type="button"
+          className={showResolved ? "rf-secondary-button" : "rf-primary-button"}
+          aria-pressed={!showResolved}
+          onClick={() => show(false)}
+        >
+          Open
+        </button>
+
+        <button
+          type="button"
+          className={showResolved ? "rf-primary-button" : "rf-secondary-button"}
+          aria-pressed={showResolved}
+          onClick={() => show(true)}
+        >
+          Resolved
+        </button>
+      </div>
+
+      {error && (
+        <p role="alert" className="rf-error">
+          {error}
+        </p>
+      )}
+
+      {!reports && !error && <p>Loading reports...</p>}
+
+      {reports?.length === 0 && (
+        <p style={{ marginTop: "20px" }}>
+          {showResolved ? "No resolved reports yet." : "No open reports."}
+        </p>
+      )}
+
+      {reports?.map((report) => (
+        <article key={report.id} className="rf-report">
+          <div className="rf-report-photo">
+            {report.photo_path ? (
+              <ReportPhoto path={report.photo_path} title={report.room_title} />
+            ) : (
+              "No photograph"
+            )}
+          </div>
+
+          <div>
+            <h3 style={{ margin: 0 }}>{report.room_title}</h3>
+
+            <p>
+              <strong>Reason:</strong>{" "}
+              {reportReasons[report.reason] ?? report.reason}
+            </p>
+
+            {report.details && (
+              <p>
+                <strong>Details:</strong> {report.details}
+              </p>
+            )}
+
+            <p>
+              <strong>Room by:</strong>{" "}
+              {report.reported_username ?? "Deleted account or no profile"}
+            </p>
+
+            <p>
+              <strong>Reported by:</strong>{" "}
+              {report.reporter_username ?? "Deleted account or no profile"},{" "}
+              {new Date(report.created_at).toLocaleString()}
+            </p>
+
+            <p>
+              <strong>Room is now:</strong> {roomState(report)}
+            </p>
+
+            {report.status !== "open" && (
+              <p>
+                <strong>Decision:</strong>{" "}
+                {report.status === "room_hidden"
+                  ? "Room hidden"
+                  : "Report dismissed"}
+              </p>
+            )}
+
+            <div className="rf-dialog-buttons">
+              {report.room_id && !report.room_hidden && (
+                <button
+                  type="button"
+                  className="rf-danger-button"
+                  onClick={() => void decide(report, "hide_room")}
+                  disabled={savingId === report.id}
+                >
+                  Hide room
+                </button>
+              )}
+
+              {report.room_hidden && (
+                <button
+                  type="button"
+                  className="rf-secondary-button"
+                  onClick={() => void decide(report, "restore_room")}
+                  disabled={savingId === report.id}
+                >
+                  Show room again
+                </button>
+              )}
+
+              {report.status === "open" && (
+                <button
+                  type="button"
+                  className="rf-secondary-button"
+                  onClick={() => void decide(report, "dismiss")}
+                  disabled={savingId === report.id}
+                >
+                  Dismiss report
+                </button>
+              )}
+            </div>
+          </div>
+        </article>
+      ))}
+    </section>
+  );
+}

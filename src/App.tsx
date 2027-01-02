@@ -9,6 +9,13 @@ import MyRooms from "./MyRooms";
 import DiscoverRooms from "./DiscoverRooms";
 import EditCreatorProfile from "./EditCreatorProfile";
 
+import AdminReviewQueue from "./safety/AdminReviewQueue";
+import BlockedCreators from "./safety/BlockedCreators";
+import DeleteAccount from "./safety/DeleteAccount";
+import HiddenRoomsNotice from "./safety/HiddenRoomsNotice";
+import LegalFooter from "./safety/LegalFooter";
+import { useIsAdmin } from "./safety/useIsAdmin";
+
 // Available under "npm run dev" only. Production builds leave this code out.
 const DeveloperTools = import.meta.env.DEV
   ? lazy(() => import("./DeveloperTools"))
@@ -20,6 +27,7 @@ type Page =
   | "create"
   | "rooms"
   | "profile"
+  | "review"
   | "developer";
 
 const navigation: {
@@ -48,6 +56,7 @@ export default function App() {
   const [password, setPassword] = useState("");
 
   const [user, setUser] = useState<User | null>(null);
+  const isAdmin = useIsAdmin(user?.id);
 
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
@@ -242,6 +251,8 @@ export default function App() {
           <section>
             <h2>My Rooms</h2>
 
+            <HiddenRoomsNotice userId={user!.id} />
+
             <MyRooms refreshKey={roomsRefreshKey} />
           </section>
         );
@@ -250,8 +261,13 @@ export default function App() {
         return (
           <section>
             <EditCreatorProfile />
+            <BlockedCreators />
+            <DeleteAccount />
           </section>
         );
+
+      case "review":
+        return isAdmin ? <AdminReviewQueue /> : null;
 
       case "developer":
         return DeveloperTools ? (
@@ -540,6 +556,19 @@ export default function App() {
                   {item.icon} {item.label}
                 </button>
               ))}
+
+              {isAdmin && (
+                <button
+                  type="button"
+                  className={`rf-nav-button ${
+                    page === "review" ? "active" : ""
+                  }`}
+                  aria-current={page === "review" ? "page" : undefined}
+                  onClick={() => changePage("review")}
+                >
+                  🚩 Review Reports
+                </button>
+              )}
             </div>
           </nav>
 
@@ -603,6 +632,8 @@ export default function App() {
           {message}
         </p>
       )}
+
+      <LegalFooter />
     </main>
   );
 }
