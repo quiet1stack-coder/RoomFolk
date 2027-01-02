@@ -118,6 +118,21 @@ export async function loadRooms(
   };
 }
 
+// One published room, or null when it doesn't exist or isn't visible to you.
+export async function loadRoom(id: string): Promise<Room | null> {
+  const { data, error } = await supabase
+    .from("rooms")
+    .select(roomColumns)
+    .eq("id", id)
+    .eq("is_public", true)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) return null;
+
+  return (await addCreatorNames([data as unknown as RoomRow]))[0];
+}
+
 export async function searchCreators(text: string): Promise<Creator[]> {
   const { data, error } = await supabase
     .rpc("search_creators", { search_text: text })

@@ -1,13 +1,11 @@
-import { useState } from "react";
-
 import { ROOM_CATEGORIES } from "./lib/roomCategories";
+import { navigate, updateAddress } from "./lib/router";
+import type { FeedView } from "./lib/router";
 import type { Links } from "./lib/useLinks";
 import FollowedCreators from "./FollowedCreators";
 import RoomList from "./RoomList";
 
-type View = "all" | "following" | "saved";
-
-const views: { id: View; label: string; empty: string }[] = [
+const views: { id: FeedView; label: string; empty: string }[] = [
   {
     id: "all",
     label: "Everyone",
@@ -27,22 +25,23 @@ const views: { id: View; label: string; empty: string }[] = [
 ];
 
 type CommunityFeedProps = {
+  pageKey: string;
+  view: FeedView;
+  category: string;
   saves: Links;
   follows: Links;
-  onOpenCreator: (creatorId: string) => void;
   onBlocked: () => void;
 };
 
 // The home page: the community's newest rooms.
 export default function CommunityFeed({
+  pageKey,
+  view,
+  category,
   saves,
   follows,
-  onOpenCreator,
   onBlocked,
 }: CommunityFeedProps) {
-  const [view, setView] = useState<View>("all");
-  const [category, setCategory] = useState("");
-
   return (
     <section>
       <h2>Community Feed</h2>
@@ -55,7 +54,7 @@ export default function CommunityFeed({
               type="button"
               className={`rf-nav-button ${view === item.id ? "active" : ""}`}
               aria-pressed={view === item.id}
-              onClick={() => setView(item.id)}
+              onClick={() => navigate({ page: "home", view: item.id, category })}
             >
               {item.label}
             </button>
@@ -65,7 +64,13 @@ export default function CommunityFeed({
         <select
           aria-label="Filter by category"
           value={category}
-          onChange={(event) => setCategory(event.target.value)}
+          onChange={(event) =>
+            updateAddress(pageKey, {
+              page: "home",
+              view,
+              category: event.target.value,
+            })
+          }
         >
           <option value="">All categories</option>
           {ROOM_CATEGORIES.map((name) => (
@@ -75,7 +80,7 @@ export default function CommunityFeed({
       </div>
 
       {view === "following" && (
-        <FollowedCreators follows={follows} onOpenCreator={onOpenCreator} />
+        <FollowedCreators follows={follows} />
       )}
 
       <RoomList
@@ -90,7 +95,6 @@ export default function CommunityFeed({
             follows.ready &&
             !follows.ids.has(room.owner_id))
         }
-        onOpenCreator={onOpenCreator}
         onBlocked={onBlocked}
       />
     </section>

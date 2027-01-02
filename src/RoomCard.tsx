@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { linkTo } from "./lib/router";
 import { validProductUrl } from "./lib/rooms";
 import type { Room } from "./lib/rooms";
 import type { Links } from "./lib/useLinks";
@@ -11,7 +12,6 @@ import SafetyActions from "./safety/SafetyActions";
 type RoomCardProps = {
   room: Room;
   saves: Links;
-  onOpenCreator: (creatorId: string) => void;
   onBlocked: () => void;
 };
 
@@ -22,7 +22,6 @@ const percent = (value: number) =>
 export default function RoomCard({
   room,
   saves,
-  onOpenCreator,
   onBlocked,
 }: RoomCardProps) {
   const [selectedTagId, setSelectedTagId] = useState<string | null>(null);
@@ -41,13 +40,12 @@ export default function RoomCard({
 
           <span>
             <span className="rf-muted">Posted by </span>
-            <button
-              type="button"
+            <a
               className="rf-name-button"
-              onClick={() => onOpenCreator(room.owner_id)}
+              href={linkTo({ page: "creator", id: room.owner_id })}
             >
               {room.creatorName ?? "RoomFolk Creator"}
-            </button>
+            </a>
           </span>
         </div>
 
@@ -74,7 +72,14 @@ export default function RoomCard({
       </RoomPhoto>
 
       <div className="rf-card-body">
-        <h3>{room.title}</h3>
+        <h3>
+          <a
+            className="rf-title-link"
+            href={linkTo({ page: "room", id: room.id })}
+          >
+            {room.title}
+          </a>
+        </h3>
 
         {room.product_tags.length > 0 && (
           <>
@@ -109,7 +114,6 @@ export default function RoomCard({
           roomOwnerId={room.owner_id}
           roomTitle={room.title}
           currentUserId={saves.userId}
-          onOpenCreator={onOpenCreator}
         />
 
         <SafetyActions
