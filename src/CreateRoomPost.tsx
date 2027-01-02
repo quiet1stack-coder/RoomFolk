@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { supabase } from './lib/supabase'
 import { preparePhoto } from './lib/preparePhoto'
+import { ROOM_CATEGORIES } from './lib/roomCategories'
 
 type CreateRoomPostProps = {
   onRoomCreated?: () => void
@@ -13,17 +14,6 @@ const ALLOWED_TYPES = [
   'image/jpeg',
   'image/png',
   'image/webp',
-]
-
-const ROOM_CATEGORIES = [
-  'Living Room',
-  'Bedroom',
-  'Kitchen',
-  'Bathroom',
-  'Dining Room',
-  'Home Office',
-  'Outdoor Space',
-  'Other',
 ]
 
 export default function CreateRoomPost({
