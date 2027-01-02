@@ -212,6 +212,22 @@ a.rf-shop-item:hover {
   background: #fff7ed;
 }
 
+.rf-followers {
+  max-width: 600px;
+  margin: 24px auto;
+  text-align: left;
+}
+
+.rf-followers ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 10px 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
 .rf-results-title {
   margin: 24px 0 10px;
   font-size: 18px;

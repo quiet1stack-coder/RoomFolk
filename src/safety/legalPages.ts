@@ -115,9 +115,10 @@ export const legalPages: LegalPage[] = [
         heading: "4. Who can see what",
         list: [
           "Published rooms, their tags, your username and your biography can be seen by people signed in to RoomFolk.",
-          "Your comments can be seen by people who can see the room. Who you follow and what you save are visible only to you in the app.",
+          "Your comments can be seen by people who can see the room. If you edit a comment, it is marked as edited. What you save is visible only to you in the app.",
+          "When you follow a creator, that creator can see that you follow them. Other people can't see who you follow or who follows you.",
           "Unpublished rooms can be seen only by you in the app. People who run RoomFolk's systems can access stored data when needed to operate or secure the service.",
-          "Reports can be seen only by RoomFolk admins, including who sent them. Admins can also see the photo of a reported room, even if it is later unpublished.",
+          "Reports can be seen only by RoomFolk admins, including who sent them. Admins can also see the photo of a reported room, even if it is later unpublished, and earlier wording of a reported comment.",
           "Your email address is not shown to other users.",
         ],
       },
@@ -144,6 +145,7 @@ export const legalPages: LegalPage[] = [
         heading: "8. Keeping and deleting data",
         text: [
           "We keep your information while you have an account. You can delete your account in My Profile. This deletes your profile, rooms, photos, tags, comments, saved rooms, follows and blocks from the live service. Backup copies expire within [BACKUP PERIOD].",
+          "If you edit a comment, we keep its earlier wording so an edit can't hide something from a report. It is deleted when the comment is deleted, except for any copy already in a report.",
           "Reports are kept after an account is deleted so we can deal with abuse. The link to the deleted account is removed, but the reported room's title or comment and the report's text stay for [REPORT RETENTION PERIOD].",
         ],
       },
