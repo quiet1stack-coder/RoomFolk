@@ -7,8 +7,8 @@ type LegalPage = {
   sections: { heading: string; text?: string[]; list?: string[] }[];
 };
 
-const contact = "[SUPPORT EMAIL]";
-const operator = "[LEGAL NAME OF THE PERSON OR COMPANY RUNNING ROOMFOLK]";
+const contact = "[SUPPORT EMAIL, TO BE ADDED]";
+const operator = "Richard Walter Gordon Jr";
 
 export const legalPages: LegalPage[] = [
   {
