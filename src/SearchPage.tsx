@@ -226,6 +226,17 @@ function CreatorAndItemResults({
                 >
                   See it in {item.room.title}
                 </button>
+
+                <p>
+                  <span className="rf-muted">Posted by </span>
+                  <button
+                    type="button"
+                    className="rf-name-button"
+                    onClick={() => onOpenCreator(item.room.owner_id)}
+                  >
+                    {item.room.creatorName ?? "RoomFolk Creator"}
+                  </button>
+                </p>
               </li>
             ))}
           </ul>
