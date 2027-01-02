@@ -42,6 +42,11 @@ function reasonFor(error: unknown): string {
     return "Your sign-in has expired. Please sign out and sign in again.";
   }
 
+  // RF001 is set in database/launch-safety/5-suspend-accounts.sql.
+  if (details(error).code === "RF001") {
+    return "Your account is suspended.";
+  }
+
   // 42501 is the database's "not allowed".
   if (details(error).code === "42501") {
     return "RoomFolk didn't allow this. If it keeps happening, sign out and sign in again.";

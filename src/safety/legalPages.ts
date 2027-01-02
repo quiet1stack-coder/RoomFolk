@@ -47,7 +47,7 @@ export const legalPages: LegalPage[] = [
       {
         heading: "5. Reports, blocks and removals",
         text: [
-          "You can report a room or comment, or block the person who posted it. We review reports and may hide content or close accounts that break these terms. If you think we made a mistake, write to " +
+          "You can report a room or comment, or block the person who posted it. We review reports and may hide content, or suspend or close accounts, that break these terms. While an account is suspended, its owner can sign in and see why, but can't post, comment, follow or upload, and other people can't see its profile, rooms or comments. The owner can still delete the account. A suspension can be lifted, and it deletes nothing by itself. If you think we made a mistake, write to " +
             contact +
             ".",
         ],
@@ -101,7 +101,7 @@ export const legalPages: LegalPage[] = [
           "Profile: your username and biography.",
           "Rooms: photos, titles, categories, and furniture tags with retailer names and links.",
           "Activity: rooms you save, creators you follow, and comments you write.",
-          "Safety: the people you block, and any reports you send.",
+          "Safety: any suspension of your account and its reason, the people you block, and any reports you send.",
           "Technical: our providers keep logs that can include your IP address, browser type and the time of each request.",
         ],
       },

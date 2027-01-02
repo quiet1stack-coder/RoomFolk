@@ -6,6 +6,8 @@ import { useRoomPhoto } from "../lib/useRoomPhoto";
 import LoadError from "../LoadError";
 import AdminCommentReports from "./AdminCommentReports";
 import { reportReasons } from "./reportReasons";
+import SuspendButton from "./SuspendButton";
+import SuspendedAccounts from "./SuspendedAccounts";
 import "./safety.css";
 
 type Report = {
@@ -47,6 +49,7 @@ function roomState(report: Report) {
 export default function AdminReviewQueue() {
   const [showResolved, setShowResolved] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [suspendCount, setSuspendCount] = useState(0);
   const [reports, setReports] = useState<Report[] | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -99,6 +102,8 @@ export default function AdminReviewQueue() {
 
     setRefreshKey((current) => current + 1);
   }
+
+  const onSuspended = () => setSuspendCount((current) => current + 1);
 
   return (
     <section>
@@ -230,6 +235,12 @@ export default function AdminReviewQueue() {
                   Dismiss report
                 </button>
               )}
+
+              <SuspendButton
+                reportId={report.id}
+                username={report.reported_username}
+                onSuspended={onSuspended}
+              />
             </div>
           </div>
         </article>
@@ -238,7 +249,10 @@ export default function AdminReviewQueue() {
       <AdminCommentReports
         key={String(showResolved)}
         showResolved={showResolved}
+        onSuspended={onSuspended}
       />
+
+      <SuspendedAccounts key={suspendCount} />
     </section>
   );
 }
