@@ -118,6 +118,10 @@ export default function App() {
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
+        // The form can't be sent until the age and terms box is ticked.
+        options: {
+          data: { age_18_and_terms_accepted_at: new Date().toISOString() },
+        },
       });
 
       if (error) throw error;
@@ -572,6 +576,16 @@ export default function App() {
               required
               minLength={6}
             />
+
+            <div className="rf-consent">
+              <input id="consent" type="checkbox" required />
+
+              <label htmlFor="consent">
+                New accounts: I am 18 or older, I accept the{" "}
+                <a href="#terms">Terms of Service</a>, and I have read the{" "}
+                <a href="#privacy">Privacy Policy</a>.
+              </label>
+            </div>
 
             <button
               type="submit"
