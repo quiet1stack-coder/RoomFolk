@@ -6,7 +6,7 @@ import { supabase } from "./lib/supabase";
 
 import CreateRoomPost from "./CreateRoomPost";
 import MyRooms from "./MyRooms";
-import DiscoverRooms from "./DiscoverRooms";
+import Community from "./Community";
 import EditCreatorProfile from "./EditCreatorProfile";
 
 import AdminReviewQueue from "./safety/AdminReviewQueue";
@@ -23,7 +23,7 @@ const DeveloperTools = import.meta.env.DEV
 
 type Page =
   | "home"
-  | "discover"
+  | "search"
   | "create"
   | "rooms"
   | "profile"
@@ -36,7 +36,7 @@ const navigation: {
   icon: string;
 }[] = [
   { id: "home", label: "Home", icon: "🏠" },
-  { id: "discover", label: "Discover", icon: "🔎" },
+  { id: "search", label: "Search", icon: "🔎" },
   { id: "create", label: "Create Room", icon: "➕" },
   { id: "rooms", label: "My Rooms", icon: "🛋️" },
   { id: "profile", label: "My Profile", icon: "👤" },
@@ -62,6 +62,7 @@ export default function App() {
   const [loading, setLoading] = useState(false);
 
   const [page, setPage] = useState<Page>("home");
+  const [visit, setVisit] = useState(0);
 
   const [roomsRefreshKey, setRoomsRefreshKey] = useState(0);
 
@@ -162,74 +163,16 @@ export default function App() {
 
   function changePage(nextPage: Page) {
     setPage(nextPage);
+    setVisit((current) => current + 1);
     setMessage("");
   }
 
   function renderPage() {
     switch (page) {
       case "home":
-        return (
-          <section>
-            <h2>Welcome to RoomFolk!</h2>
-
-            <p>
-              Share your space. Discover your style.
-            </p>
-
-            <div className="rf-home-grid">
-              <button
-                type="button"
-                className="rf-feature-card"
-                onClick={() => changePage("discover")}
-              >
-                <span className="rf-feature-icon">🔎</span>
-                <strong>Discover Rooms</strong>
-                <span>
-                  Explore inspiring rooms and shop furniture.
-                </span>
-              </button>
-
-              <button
-                type="button"
-                className="rf-feature-card"
-                onClick={() => changePage("create")}
-              >
-                <span className="rf-feature-icon">➕</span>
-                <strong>Create a Room</strong>
-                <span>
-                  Share a photograph of your space.
-                </span>
-              </button>
-
-              <button
-                type="button"
-                className="rf-feature-card"
-                onClick={() => changePage("rooms")}
-              >
-                <span className="rf-feature-icon">🛋️</span>
-                <strong>My Rooms</strong>
-                <span>
-                  Manage your rooms and furniture tags.
-                </span>
-              </button>
-
-              <button
-                type="button"
-                className="rf-feature-card"
-                onClick={() => changePage("profile")}
-              >
-                <span className="rf-feature-icon">👤</span>
-                <strong>My Profile</strong>
-                <span>
-                  Update your creator information.
-                </span>
-              </button>
-            </div>
-          </section>
-        );
-
-      case "discover":
-        return <DiscoverRooms />;
+      case "search":
+        // A new key starts the page afresh, so choosing Home again shows the latest posts.
+        return <Community key={`${page}-${visit}`} page={page} />;
 
       case "create":
         return (
@@ -381,46 +324,6 @@ export default function App() {
             border: 1px solid #e2e8f0;
           }
 
-          .rf-home-grid {
-            display: grid;
-            grid-template-columns:
-              repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-            gap: 20px;
-            margin-top: 28px;
-          }
-
-          .rf-feature-card {
-            text-align: left;
-            background: white;
-            border: 1px solid #e2e8f0;
-            border-radius: 16px;
-            padding: 26px;
-            cursor: pointer;
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-            color: #0f172a;
-            box-shadow: 0 4px 14px rgba(0,0,0,0.05);
-          }
-
-          .rf-feature-card:hover {
-            border-color: #2563eb;
-            background: #eff6ff;
-          }
-
-          .rf-feature-icon {
-            font-size: 32px;
-          }
-
-          .rf-feature-card strong {
-            font-size: 20px;
-          }
-
-          .rf-feature-card span:last-child {
-            color: #475569;
-            line-height: 1.5;
-          }
-
           .rf-primary-button {
             padding: 11px 18px;
             background: #2563eb;
@@ -477,7 +380,6 @@ export default function App() {
           }
 
           .rf-nav-button:focus-visible,
-          .rf-feature-card:focus-visible,
           .rf-primary-button:focus-visible,
           .rf-secondary-button:focus-visible {
             outline: 3px solid #f59e0b;

@@ -16,6 +16,7 @@ type RoomCommentsProps = {
   roomOwnerId: string;
   roomTitle: string;
   currentUserId: string | null;
+  onOpenCreator?: (creatorId: string) => void;
 };
 
 const maxLength = 1000;
@@ -36,6 +37,7 @@ export default function RoomComments({
   roomOwnerId,
   roomTitle,
   currentUserId,
+  onOpenCreator,
 }: RoomCommentsProps) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
@@ -59,6 +61,7 @@ export default function RoomComments({
             roomId={roomId}
             roomOwnerId={roomOwnerId}
             currentUserId={currentUserId}
+            onOpenCreator={onOpenCreator}
           />
         )}
       </div>
@@ -70,6 +73,7 @@ function CommentPanel({
   roomId,
   roomOwnerId,
   currentUserId,
+  onOpenCreator,
 }: Omit<RoomCommentsProps, "roomTitle">) {
   const [comments, setComments] = useState<RoomComment[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
@@ -285,9 +289,19 @@ function CommentPanel({
               }}
             >
               <p style={{ fontSize: "14px", color: "#475569" }}>
-                <strong style={{ color: "#0f172a" }}>
-                  {names[comment.author_id] ?? "RoomFolk member"}
-                </strong>{" "}
+                {names[comment.author_id] && onOpenCreator ? (
+                  <button
+                    type="button"
+                    className="rf-name-button"
+                    onClick={() => onOpenCreator(comment.author_id)}
+                  >
+                    {names[comment.author_id]}
+                  </button>
+                ) : (
+                  <strong style={{ color: "#0f172a" }}>
+                    {names[comment.author_id] ?? "RoomFolk member"}
+                  </strong>
+                )}{" "}
                 <time dateTime={comment.created_at}>
                   {new Date(comment.created_at).toLocaleString(undefined, {
                     dateStyle: "medium",
