@@ -8,6 +8,7 @@ type Room = {
   title: string
   category: string
   photo_path: string | null
+  is_public: boolean
   created_at: string
 }
 
@@ -29,9 +30,21 @@ export default function MyRooms({
   const [editingRoomId, setEditingRoomId] =
     useState<string | null>(null)
 
+  // Kept apart from rooms: changing rooms releases every
+  // loaded photograph, which the furniture editor still needs.
+  const [publishedRooms, setPublishedRooms] =
+    useState<Record<string, boolean>>({})
+
+  const [savingRoomId, setSavingRoomId] =
+    useState<string | null>(null)
+
+  const [publishError, setPublishError] =
+    useState<{ roomId: string; text: string } | null>(null)
+
   const loadRooms = useCallback(async () => {
     setLoading(true)
     setMessage('')
+    setPublishError(null)
 
     try {
       const { data: authData, error: authError } =
@@ -44,7 +57,7 @@ export default function MyRooms({
       const { data, error } = await supabase
         .from('rooms')
         .select(
-          'id, owner_id, title, category, photo_path, created_at'
+          'id, owner_id, title, category, photo_path, is_public, created_at'
         )
         .eq('owner_id', authData.user.id)
         .order('created_at', { ascending: false })
@@ -85,6 +98,12 @@ export default function MyRooms({
         )
 
       setRooms(loadedRooms)
+
+      setPublishedRooms(
+        Object.fromEntries(
+          loadedRooms.map((room) => [room.id, room.is_public])
+        )
+      )
     } catch (error) {
       setRooms([])
 
@@ -97,6 +116,52 @@ export default function MyRooms({
       setLoading(false)
     }
   }, [])
+
+  async function changePublished(
+    roomId: string,
+    isPublic: boolean
+  ) {
+    setSavingRoomId(roomId)
+    setPublishError(null)
+
+    try {
+      // A blocked update returns no row instead of an error,
+      // so read the saved value back before showing it.
+      const { data, error } = await supabase
+        .from('rooms')
+        .update({ is_public: isPublic })
+        .eq('id', roomId)
+        .select('is_public')
+        .maybeSingle()
+
+      if (error) {
+        throw new Error(error.message)
+      }
+
+      if (!data || data.is_public !== isPublic) {
+        throw new Error('The change was not saved.')
+      }
+
+      setPublishedRooms((current) => ({
+        ...current,
+        [roomId]: isPublic,
+      }))
+    } catch (error) {
+      const reason =
+        error instanceof Error
+          ? error.message
+          : 'Please try again.'
+
+      setPublishError({
+        roomId,
+        text: `Unable to ${
+          isPublic ? 'publish' : 'unpublish'
+        } this room. ${reason}`,
+      })
+    } finally {
+      setSavingRoomId(null)
+    }
+  }
 
   useEffect(() => {
     void loadRooms()
@@ -155,7 +220,7 @@ export default function MyRooms({
         <button
           type="button"
           onClick={() => void loadRooms()}
-          disabled={loading}
+          disabled={loading || savingRoomId !== null}
           style={{
             padding: '12px 18px',
             borderRadius: '8px',
@@ -210,7 +275,11 @@ export default function MyRooms({
           gap: '24px',
         }}
       >
-        {rooms.map((room) => (
+        {rooms.map((room) => {
+          const isPublished = publishedRooms[room.id] ?? false
+          const isSaving = savingRoomId === room.id
+
+          return (
           <article
             key={room.id}
             style={{
@@ -267,6 +336,24 @@ export default function MyRooms({
               >
                 {room.category}
               </span>
+
+              <span
+                style={{
+                  position: 'absolute',
+                  top: '14px',
+                  right: '14px',
+                  padding: '7px 12px',
+                  backgroundColor: isPublished
+                    ? '#166534'
+                    : '#334155',
+                  color: '#ffffff',
+                  borderRadius: '20px',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                }}
+              >
+                {isPublished ? 'Published' : 'Private'}
+              </span>
             </div>
 
             <div
@@ -297,6 +384,67 @@ export default function MyRooms({
                   room.created_at
                 ).toLocaleDateString()}
               </p>
+
+              <p
+                role="status"
+                style={{
+                  color: '#475569',
+                  fontSize: '14px',
+                  marginBottom: '12px',
+                }}
+              >
+                {isPublished
+                  ? 'Signed-in RoomFolk members can see this room and its furniture tags.'
+                  : 'Only you can see this room.'}
+              </p>
+
+              <button
+                type="button"
+                aria-label={`${
+                  isPublished ? 'Unpublish' : 'Publish'
+                } ${room.title}`}
+                onClick={() =>
+                  void changePublished(room.id, !isPublished)
+                }
+                disabled={loading || savingRoomId !== null}
+                style={{
+                  width: '100%',
+                  padding: '13px 16px',
+                  marginBottom: '12px',
+                  backgroundColor: isPublished
+                    ? '#ffffff'
+                    : '#166534',
+                  color: isPublished ? '#334155' : '#ffffff',
+                  border: isPublished
+                    ? '1px solid #cbd5e1'
+                    : '1px solid #166534',
+                  borderRadius: '8px',
+                  fontSize: '14px',
+                  fontWeight: 700,
+                  cursor: isSaving ? 'wait' : 'pointer',
+                  opacity:
+                    loading || savingRoomId !== null ? 0.6 : 1,
+                }}
+              >
+                {isSaving
+                  ? 'Saving...'
+                  : isPublished
+                    ? 'Unpublish Room'
+                    : 'Publish Room'}
+              </button>
+
+              {publishError?.roomId === room.id && (
+                <p
+                  role="alert"
+                  style={{
+                    color: '#b91c1c',
+                    fontSize: '14px',
+                    marginBottom: '12px',
+                  }}
+                >
+                  {publishError.text}
+                </p>
+              )}
 
               {room.imageUrl && (
                 <button
@@ -344,7 +492,8 @@ export default function MyRooms({
                 )}
             </div>
           </article>
-        ))}
+          )
+        })}
       </div>
     </section>
   )
