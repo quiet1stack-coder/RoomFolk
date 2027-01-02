@@ -24,6 +24,7 @@ export type Route =
   | { page: "search"; text?: string }
   | { page: "room"; id: string }
   | { page: "creator"; id: string }
+  | { page: "edit"; id: string }
   | { page: (typeof sectionIds)[number] }
   | { page: "missing" };
 
@@ -56,6 +57,7 @@ export function linkTo(route: Route): string {
 
     case "room":
     case "creator":
+    case "edit":
       return `#/${route.page}/${route.id}`;
 
     default:
@@ -76,7 +78,11 @@ function readRoute(hash: string): Route {
     };
   }
 
-  if ((page === "room" || page === "creator") && id && rest.length === 0) {
+  if (
+    (page === "room" || page === "creator" || page === "edit") &&
+    id &&
+    rest.length === 0
+  ) {
     return idPattern.test(id) ? { page, id } : { page: "missing" };
   }
 

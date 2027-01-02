@@ -3,12 +3,10 @@ import { explain, PlainError } from './lib/errors'
 import { signedInUserId } from './lib/signedInUserId'
 import { listPhotos, removeOldPhotos } from './lib/roomPhotos'
 import type { ExtraPhoto } from './lib/rooms'
+import { navigate } from './lib/router'
 import { supabase } from './lib/supabase'
 import DeleteRoom from './DeleteRoom'
-import EditPhotos from './EditPhotos'
-import EditRoom from './EditRoom'
 import LoadError from './LoadError'
-import ProductTagEditor from './ProductTagEditor'
 import RoomPhoto from './RoomPhoto'
 
 export type Room = {
@@ -37,19 +35,8 @@ export default function MyRooms({
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState('')
 
-  // The form that is open below a room. Only one is open at a time.
-  const [openPanel, setOpenPanel] = useState<{
-    roomId: string
-    panel: 'details' | 'photos' | 'tags'
-    // Which photo's furniture is being edited. Empty means the first.
-    photoId?: string | null
-  } | null>(null)
-
-  // Shown beside the room it is about, or at the top once a room is gone.
-  const [notice, setNotice] = useState<{
-    roomId?: string
-    text: string
-  } | null>(null)
+  // Says that a room was deleted.
+  const [notice, setNotice] = useState('')
 
   const [savingRoomId, setSavingRoomId] =
     useState<string | null>(null)
@@ -60,7 +47,7 @@ export default function MyRooms({
   const loadRooms = useCallback(async () => {
     setLoading(true)
     setMessage('')
-    setNotice(null)
+    setNotice('')
     setPublishError(null)
 
     try {
@@ -89,7 +76,7 @@ export default function MyRooms({
   ) {
     setSavingRoomId(roomId)
     setPublishError(null)
-    setNotice(null)
+    setNotice('')
 
     try {
       // A blocked update returns no row instead of an error,
@@ -129,45 +116,16 @@ export default function MyRooms({
     }
   }
 
-  function updateRoom(roomId: string, changes: Partial<Room>) {
-    setRooms((current) =>
-      current.map((room) =>
-        room.id === roomId ? { ...room, ...changes } : room
-      )
-    )
-  }
-
-  async function reloadRoom(roomId: string) {
-    const { data, error } = await supabase
-      .from('rooms')
-      .select(ROOM_COLUMNS)
-      .eq('id', roomId)
-      .maybeSingle()
-
-    if (error) console.error('Unable to load the room again:', error)
-    if (data) updateRoom(roomId, data as unknown as Room)
-  }
-
   function forgetDeletedRoom(deleted: Room) {
     setRooms((current) =>
       current.filter((room) => room.id !== deleted.id)
     )
-    setOpenPanel(null)
-    setNotice({ text: `“${deleted.title}” was deleted.` })
+    setNotice(`“${deleted.title}” was deleted.`)
   }
 
   useEffect(() => {
     void loadRooms()
   }, [loadRooms, refreshKey])
-
-  // The notice can be off the screen when a long form closes.
-  useEffect(() => {
-    if (notice?.roomId && notice.text) {
-      document
-        .getElementById(`room-notice-${notice.roomId}`)
-        ?.scrollIntoView({ block: 'center' })
-    }
-  }, [notice])
 
   // Finishes any photo clean-up that failed earlier.
   useEffect(() => {
@@ -248,7 +206,7 @@ export default function MyRooms({
       )}
 
       <p role="status" className="rf-saved-notice">
-        {notice && !notice.roomId && notice.text}
+        {notice}
       </p>
 
       {!loading && rooms.length === 0 && !message && (
@@ -282,15 +240,7 @@ export default function MyRooms({
           const isPublished = room.is_public
           const isSaving = savingRoomId === room.id
           const busy = loading || savingRoomId !== null
-          const panel =
-            openPanel?.roomId === room.id ? openPanel.panel : null
-
           const photos = listPhotos(room)
-
-          // Falls back to the first photo if the chosen one was removed.
-          const taggedPhoto =
-            photos.find((photo) => photo.id === openPanel?.photoId) ??
-            photos[0]
 
           return (
           <article
@@ -445,70 +395,15 @@ export default function MyRooms({
                 </p>
               )}
 
-              {room.photo_path && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setOpenPanel(
-                      panel === 'tags'
-                        ? null
-                        : { roomId: room.id, panel: 'tags' }
-                    )
-                  }
-                  disabled={busy}
-                  style={{
-                    width: '100%',
-                    padding: '13px 16px',
-                    backgroundColor:
-                      panel === 'tags' ? '#475569' : '#2563eb',
-                    color: '#ffffff',
-                    border: 'none',
-                    borderRadius: '8px',
-                    fontSize: '14px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    opacity: busy ? 0.6 : 1,
-                  }}
-                >
-                  {panel === 'tags'
-                    ? 'Close Furniture Editor'
-                    : 'Edit Furniture Tags'}
-                </button>
-              )}
-
               <div className="rf-room-actions">
                 <button
                   type="button"
-                  className="rf-secondary-button"
-                  aria-label={`Edit details of ${room.title}`}
-                  aria-expanded={panel === 'details'}
-                  onClick={() =>
-                    setOpenPanel(
-                      panel === 'details'
-                        ? null
-                        : { roomId: room.id, panel: 'details' }
-                    )
-                  }
+                  className="rf-primary-button"
+                  aria-label={`Edit ${room.title}`}
+                  onClick={() => navigate({ page: 'edit', id: room.id })}
                   disabled={busy}
                 >
                   Edit Room
-                </button>
-
-                <button
-                  type="button"
-                  className="rf-secondary-button"
-                  aria-label={`Photos of ${room.title}`}
-                  aria-expanded={panel === 'photos'}
-                  onClick={() =>
-                    setOpenPanel(
-                      panel === 'photos'
-                        ? null
-                        : { roomId: room.id, panel: 'photos' }
-                    )
-                  }
-                  disabled={busy}
-                >
-                  Photos
                 </button>
 
                 <DeleteRoom
@@ -517,98 +412,6 @@ export default function MyRooms({
                   onDeleted={() => forgetDeletedRoom(room)}
                 />
               </div>
-
-              <p
-                id={`room-notice-${room.id}`}
-                role="status"
-                className="rf-saved-notice"
-              >
-                {notice?.roomId === room.id && notice.text}
-              </p>
-
-              {panel === 'details' && (
-                <EditRoom
-                  room={room}
-                  disabled={busy}
-                  onSaving={(saving) =>
-                    setSavingRoomId(saving ? room.id : null)
-                  }
-                  onSaved={(details) => {
-                    updateRoom(room.id, details)
-                    setOpenPanel(null)
-                    setNotice({
-                      roomId: room.id,
-                      text: 'Your changes were saved.',
-                    })
-                  }}
-                  onCancel={() => setOpenPanel(null)}
-                />
-              )}
-
-              {panel === 'photos' && (
-                <EditPhotos
-                  room={room}
-                  disabled={busy}
-                  onSaving={(saving) =>
-                    setSavingRoomId(saving ? room.id : null)
-                  }
-                  onChanged={() => reloadRoom(room.id)}
-                  onNotice={(text) => setNotice({ roomId: room.id, text })}
-                  onCheckMarkers={(photoId) => {
-                    setOpenPanel({ roomId: room.id, panel: 'tags', photoId })
-                    setNotice({
-                      roomId: room.id,
-                      text: 'Your new photograph is saved, and the room is private for now. Move any marker that is in the wrong place, then choose Publish Room.',
-                    })
-                  }}
-                />
-              )}
-
-              {panel === 'tags' && taggedPhoto.path && (
-                <div
-                  style={{
-                    marginTop: '20px',
-                  }}
-                >
-                  {photos.length > 1 && (
-                    <div
-                      className="rf-photo-tabs"
-                      role="group"
-                      aria-label="Choose which photo's furniture to edit"
-                    >
-                      {photos.map((photo, index) => (
-                        <button
-                          key={photo.id ?? 'first'}
-                          type="button"
-                          className={
-                            photo === taggedPhoto
-                              ? 'rf-primary-button'
-                              : 'rf-secondary-button'
-                          }
-                          aria-pressed={photo === taggedPhoto}
-                          onClick={() =>
-                            setOpenPanel({
-                              roomId: room.id,
-                              panel: 'tags',
-                              photoId: photo.id,
-                            })
-                          }
-                        >
-                          Photo {index + 1}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                  <ProductTagEditor
-                    // A new key starts each photo with empty forms.
-                    key={taggedPhoto.path}
-                    roomId={room.id}
-                    photoPath={taggedPhoto.path}
-                    photoId={taggedPhoto.id}
-                  />
-                </div>
-              )}
             </div>
           </article>
           )

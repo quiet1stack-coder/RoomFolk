@@ -494,12 +494,6 @@ a.rf-shop-item:hover {
   display: none;
 }
 
-.rf-photo-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .rf-photo-count {
   position: absolute;
   right: 14px;

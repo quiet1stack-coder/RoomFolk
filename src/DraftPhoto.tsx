@@ -1,43 +1,44 @@
-import type { FormEvent, MouseEvent } from 'react'
+import { useRef } from 'react'
+import type { ChangeEvent, FormEvent, MouseEvent } from 'react'
 import { completeUrl, validateProduct } from './lib/productTags'
-
-export type DraftTag = {
-  key: string
-  x: number
-  y: number
-  name: string
-  retailer: string
-  productUrl: string
-}
-
-// A photo that has been chosen but not uploaded. Nothing here is saved yet.
-export type Draft = {
-  key: string
-  photo: Blob
-  url: string
-  tags: DraftTag[]
-  // The furniture tag whose form is open, if any.
-  open: DraftTag | null
-  error: string
-}
+import { PHOTO_TYPES } from './lib/roomPhotos'
+import type { Draft, DraftTag } from './lib/saveRoom'
+import { useNearScreen } from './lib/useNearScreen'
+import { useRoomPhoto } from './lib/useRoomPhoto'
+import LoadError from './LoadError'
 
 type DraftPhotoProps = {
   draft: Draft
   number: number
+  total: number
   disabled: boolean
   onChange: (changes: Partial<Draft>) => void
+  onReplace: (file: File) => void
   onRemove: () => void
+  // -1 moves the photo earlier, and 1 moves it later.
+  onMove: (by: -1 | 1) => void
 }
 
-// One chosen photo on the Create Room page, with its furniture tags.
+// One photo in the room form, with its furniture tags.
 export default function DraftPhoto({
   draft,
   number,
+  total,
   disabled,
   onChange,
+  onReplace,
   onRemove,
+  onMove,
 }: DraftPhotoProps) {
-  const { tags, open } = draft
+  const { source, tags, open } = draft
+
+  const fileInput = useRef<HTMLInputElement>(null)
+
+  // Photos the room already has are downloaded when they come near the screen.
+  const [box, near] = useNearScreen<HTMLDivElement>()
+  const saved = useRoomPhoto('path' in source ? source.path : null, near)
+  const url = 'url' in source ? source.url : saved.url
+
   const isNew = open !== null && !tags.some((tag) => tag.key === open.key)
 
   // Starts a new tag, or moves the marker of the one being edited.
@@ -56,7 +57,7 @@ export default function DraftPhoto({
     }
 
     onChange({
-      error: '',
+      message: '',
       open: open
         ? { ...open, ...place }
         : {
@@ -84,7 +85,7 @@ export default function DraftPhoto({
     const problem = validateProduct(tag.name, tag.retailer, tag.productUrl)
 
     if (problem) {
-      onChange({ error: problem })
+      onChange({ message: problem })
       return
     }
 
@@ -93,12 +94,21 @@ export default function DraftPhoto({
         ? [...tags, tag]
         : tags.map((current) => (current.key === tag.key ? tag : current)),
       open: null,
-      error: '',
+      message: '',
     })
   }
 
   function edit(changes: Partial<DraftTag>) {
-    if (open) onChange({ open: { ...open, ...changes }, error: '' })
+    if (open) onChange({ open: { ...open, ...changes }, message: '' })
+  }
+
+  function chooseReplacement(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+
+    // Lets the same file be chosen again.
+    event.target.value = ''
+
+    if (file) onReplace(file)
   }
 
   function removePhoto() {
@@ -121,15 +131,26 @@ export default function DraftPhoto({
         {number === 1 && ' (people see this one first)'}
       </p>
 
-      <div className="rf-draft-photo">
-        <img
-          src={draft.url}
-          alt={`Photo ${number}. Click furniture to tag it.`}
-          onClick={placeMarker}
-        />
+      <div ref={box} className="rf-draft-photo">
+        {url ? (
+          <img
+            src={url}
+            alt={`Photo ${number}. Click furniture to tag it.`}
+            onClick={placeMarker}
+          />
+        ) : (
+          <div className="rf-photo-empty">
+            {saved.failed ? (
+              <LoadError text="Photo unavailable" onRetry={saved.retry} />
+            ) : (
+              'Loading photo...'
+            )}
+          </div>
+        )}
 
         {tags.map(
           (tag, index) =>
+            url &&
             tag.key !== open?.key && (
               <button
                 key={tag.key}
@@ -137,7 +158,7 @@ export default function DraftPhoto({
                 className="rf-marker"
                 title={tag.name}
                 aria-label={`Edit ${tag.name}`}
-                onClick={() => onChange({ open: tag, error: '' })}
+                onClick={() => onChange({ open: tag, message: '' })}
                 // One form at a time, so nothing typed is lost.
                 disabled={disabled || open !== null}
                 style={{ left: `${tag.x}%`, top: `${tag.y}%` }}
@@ -147,7 +168,7 @@ export default function DraftPhoto({
             )
         )}
 
-        {open && (
+        {url && open && (
           <span
             className="rf-marker rf-marker-open"
             aria-hidden="true"
@@ -155,6 +176,12 @@ export default function DraftPhoto({
           />
         )}
       </div>
+
+      {draft.message && (
+        <p role="alert" className="rf-error">
+          {draft.message}
+        </p>
+      )}
 
       {open ? (
         <form onSubmit={keepTag}>
@@ -198,12 +225,6 @@ export default function DraftPhoto({
             disabled={disabled}
           />
 
-          {draft.error && (
-            <p role="alert" className="rf-error">
-              {draft.error}
-            </p>
-          )}
-
           <div className="rf-dialog-buttons">
             <button
               type="submit"
@@ -221,7 +242,7 @@ export default function DraftPhoto({
                   onChange({
                     tags: tags.filter((tag) => tag.key !== open.key),
                     open: null,
-                    error: '',
+                    message: '',
                   })
                 }
                 disabled={disabled}
@@ -233,7 +254,7 @@ export default function DraftPhoto({
             <button
               type="button"
               className="rf-secondary-button"
-              onClick={() => onChange({ open: null, error: '' })}
+              onClick={() => onChange({ open: null, message: '' })}
               disabled={disabled}
             >
               Cancel
@@ -249,7 +270,7 @@ export default function DraftPhoto({
               <button
                 type="button"
                 className="rf-link-button"
-                onClick={() => onChange({ open: tag, error: '' })}
+                onClick={() => onChange({ open: tag, message: '' })}
                 disabled={disabled}
               >
                 {tag.name}
@@ -260,7 +281,50 @@ export default function DraftPhoto({
         </ol>
       )}
 
+      <input
+        ref={fileInput}
+        type="file"
+        hidden
+        aria-label={`New file for photo ${number}`}
+        accept={PHOTO_TYPES.join(',')}
+        onChange={chooseReplacement}
+      />
+
       <div className="rf-dialog-buttons">
+        {total > 1 && (
+          <>
+            <button
+              type="button"
+              className="rf-secondary-button"
+              aria-label={`Move photo ${number} up`}
+              onClick={() => onMove(-1)}
+              disabled={disabled || number === 1}
+            >
+              ↑ Up
+            </button>
+
+            <button
+              type="button"
+              className="rf-secondary-button"
+              aria-label={`Move photo ${number} down`}
+              onClick={() => onMove(1)}
+              disabled={disabled || number === total}
+            >
+              ↓ Down
+            </button>
+          </>
+        )}
+
+        <button
+          type="button"
+          className="rf-secondary-button"
+          aria-label={`Replace photo ${number}`}
+          onClick={() => fileInput.current?.click()}
+          disabled={disabled}
+        >
+          Replace
+        </button>
+
         <button
           type="button"
           className="rf-secondary-button"
@@ -268,7 +332,7 @@ export default function DraftPhoto({
           onClick={removePhoto}
           disabled={disabled}
         >
-          Remove Photo
+          Remove
         </button>
       </div>
     </section>

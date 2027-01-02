@@ -32,7 +32,7 @@ export function listPhotos(room: {
 }
 
 // Says why a chosen file can't be used, or null when it can.
-export function photoProblem(file: File): string | null {
+function photoProblem(file: File): string | null {
   if (!PHOTO_TYPES.includes(file.type)) {
     return 'Please use a JPG, PNG, or WebP photograph.'
   }
@@ -61,9 +61,12 @@ export async function prepareRoomPhoto(file: File): Promise<Blob> {
   return photo
 }
 
-// Uploads one photo under a new name and returns its path. A replacement never
+// Uploads a photo made by prepareRoomPhoto under a new name and returns its path. A replacement never
 // reuses the old name, so the room keeps working if a later step fails.
-async function uploadRoomPhoto(userId: string, photo: Blob): Promise<string> {
+export async function uploadRoomPhoto(
+  userId: string,
+  photo: Blob
+): Promise<string> {
   const path = `${userId}/${crypto.randomUUID()}.jpg`
 
   const { error } = await supabase.storage
@@ -76,68 +79,6 @@ async function uploadRoomPhoto(userId: string, photo: Blob): Promise<string> {
   if (error) throw error
 
   return path
-}
-
-// Uploads photos made by prepareRoomPhoto. If one fails, none are kept.
-export async function uploadPreparedPhotos(
-  userId: string,
-  photos: Blob[],
-  onProgress: (text: string) => void = () => {}
-): Promise<string[]> {
-  const paths: string[] = []
-
-  try {
-    for (const photo of photos) {
-      if (photos.length > 1) {
-        onProgress(
-          `Uploading photograph ${paths.length + 1} of ${photos.length}...`
-        )
-      }
-
-      paths.push(await uploadRoomPhoto(userId, photo))
-    }
-
-    return paths
-  } catch (error) {
-    await removeUnusedPhotos(paths)
-    throw error
-  }
-}
-
-// Prepares and uploads chosen files.
-export async function uploadRoomPhotos(
-  userId: string,
-  files: File[],
-  onProgress?: (text: string) => void
-): Promise<string[]> {
-  const photos: Blob[] = []
-
-  for (const file of files) photos.push(await prepareRoomPhoto(file))
-
-  return uploadPreparedPhotos(userId, photos, onProgress)
-}
-
-// Saves uploaded photos as a room's extra photos.
-export async function addExtraPhotos(roomId: string, paths: string[]) {
-  if (paths.length === 0) return
-
-  const { error } = await supabase
-    .from('room_photos')
-    .insert(paths.map((path) => ({ room_id: roomId, photo_path: path })))
-
-  if (!error) return
-
-  // A dropped connection can lose the reply after the photos were saved, so
-  // look before removing the files.
-  const { data: saved, error: checkError } = await supabase
-    .from('room_photos')
-    .select('id')
-    .in('photo_path', paths)
-
-  if (saved?.length === paths.length) return
-  if (!checkError) await removeUnusedPhotos(paths)
-
-  throw error
 }
 
 // Removes photos that were uploaded for a change that was not saved.
