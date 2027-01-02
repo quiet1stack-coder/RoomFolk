@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { explain } from "./lib/errors";
 import { loadRooms } from "./lib/rooms";
 import type { Room, RoomSource } from "./lib/rooms";
 import { useWhenVisible } from "./lib/useWhenVisible";
 import type { Links } from "./lib/useLinks";
+import LoadError from "./LoadError";
 import RoomCard from "./RoomCard";
 
 type RoomListProps = {
@@ -40,6 +42,8 @@ function List({
     "loading"
   );
 
+  const [error, setError] = useState("");
+
   const requestId = useRef(0);
 
   const load = useCallback(
@@ -66,7 +70,7 @@ function List({
       } catch (err) {
         if (request !== requestId.current) return;
 
-        console.error("Unable to load rooms:", err);
+        setError(explain("Rooms could not be loaded.", err));
         setStatus("failed");
       }
     },
@@ -112,17 +116,7 @@ function List({
       </div>
 
       {status === "failed" && (
-        <div className="rf-list-end" role="alert">
-          <p>Rooms could not be loaded.</p>
-
-          <button
-            type="button"
-            className="rf-secondary-button"
-            onClick={() => void load(next)}
-          >
-            Try again
-          </button>
-        </div>
+        <LoadError text={error} onRetry={() => void load(next)} />
       )}
 
       {status === "ready" && next && (

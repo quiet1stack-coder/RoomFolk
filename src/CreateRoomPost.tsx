@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
+import { explain, PlainError } from './lib/errors'
+import { signedInUserId } from './lib/signedInUserId'
 import { supabase } from './lib/supabase'
 import { preparePhoto } from './lib/preparePhoto'
 import { ROOM_CATEGORIES } from './lib/roomCategories'
@@ -8,7 +10,11 @@ type CreateRoomPostProps = {
   onRoomCreated?: () => void
 }
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024
+// Phone photos are often over 5 MB. They are made much smaller before upload.
+const MAX_ORIGINAL_SIZE = 25 * 1024 * 1024
+
+// Supabase refuses anything larger than this.
+const MAX_UPLOAD_SIZE = 5 * 1024 * 1024
 
 const ALLOWED_TYPES = [
   'image/jpeg',
@@ -30,6 +36,16 @@ export default function CreateRoomPost({
 
     setFile(selected)
     setMessage('')
+  }
+
+  function finish(savedTitle: string) {
+    setMessage(`Success! Your room "${savedTitle}" was created.`)
+
+    setTitle('')
+    setCategory('Living Room')
+    setFile(null)
+
+    onRoomCreated?.()
   }
 
   async function createRoom(event: FormEvent<HTMLFormElement>) {
@@ -57,8 +73,8 @@ export default function CreateRoomPost({
       return
     }
 
-    if (file.size > MAX_FILE_SIZE) {
-      setMessage('The photograph must be 5 MB or smaller.')
+    if (file.size > MAX_ORIGINAL_SIZE) {
+      setMessage('The photograph must be 25 MB or smaller.')
       return
     }
 
@@ -68,20 +84,15 @@ export default function CreateRoomPost({
     let uploadedPath: string | null = null
 
     try {
-      const { data: authData, error: authError } =
-        await supabase.auth.getUser()
-
-      if (authError || !authData.user) {
-        throw new Error('Please sign in before creating a room.')
-      }
-
-      const userId = authData.user.id
+      const userId = await signedInUserId()
 
       // Remove hidden details, such as GPS position, before uploading.
       const photo = await preparePhoto(file)
 
-      if (photo.size > MAX_FILE_SIZE) {
-        throw new Error('The photograph must be 5 MB or smaller.')
+      if (photo.size > MAX_UPLOAD_SIZE) {
+        throw new PlainError(
+          'This photograph is too detailed to upload. Please try another one.'
+        )
       }
 
       const fileName = `${crypto.randomUUID()}.jpg`
@@ -96,15 +107,13 @@ export default function CreateRoomPost({
         })
 
       if (uploadError) {
-        throw new Error(
-          `Photograph upload failed: ${uploadError.message}`
-        )
+        throw uploadError
       }
 
       uploadedPath = filePath
 
       // Step 2: Save the room database record.
-      const { data: room, error: databaseError } = await supabase
+      const { error: databaseError } = await supabase
         .from('rooms')
         .insert({
           owner_id: userId,
@@ -112,44 +121,49 @@ export default function CreateRoomPost({
           category,
           photo_path: filePath,
         })
-        .select('id, title')
-        .single()
 
-      if (databaseError) {
-        throw new Error(
-          `Database save failed: ${databaseError.message}`
-        )
-      }
+      if (databaseError) throw databaseError
 
-      setMessage(
-        `Success! Your room "${room.title}" was created.`
-      )
-
-      setTitle('')
-      setCategory('Living Room')
-      setFile(null)
-
-      onRoomCreated?.()
+      finish(cleanTitle)
     } catch (error) {
-      const errorMessage =
-        error instanceof Error ? error.message : 'Unknown error'
+      const text = explain('Your room could not be created.', error)
 
-      // Remove the uploaded file if saving the room failed.
-      if (uploadedPath) {
-        const { error: cleanupError } = await supabase.storage
-          .from('room-photos')
-          .remove([uploadedPath])
-
-        if (cleanupError) {
-          setMessage(
-            `${errorMessage}. Cleanup also failed: ${cleanupError.message}`
-          )
-        } else {
-          setMessage(errorMessage)
-        }
-      } else {
-        setMessage(errorMessage)
+      if (!uploadedPath) {
+        setMessage(text)
+        return
       }
+
+      // A dropped connection can lose the reply after the room was saved, so
+      // check before removing its photograph.
+      const { data: savedRoom, error: checkError } = await supabase
+        .from('rooms')
+        .select('id')
+        .eq('photo_path', uploadedPath)
+        .limit(1)
+        .maybeSingle()
+
+      if (savedRoom) {
+        finish(cleanTitle)
+        return
+      }
+
+      if (checkError) {
+        console.error('Unable to check the room:', checkError)
+        setMessage(
+          `${text} Look in My Rooms first, in case it was saved after all.`
+        )
+        return
+      }
+
+      const { error: cleanupError } = await supabase.storage
+        .from('room-photos')
+        .remove([uploadedPath])
+
+      if (cleanupError) {
+        console.error('Unable to remove the photograph:', cleanupError)
+      }
+
+      setMessage(text)
     } finally {
       setSaving(false)
     }

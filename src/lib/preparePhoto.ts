@@ -1,5 +1,9 @@
-const MAX_SIDE = 2560
-const JPEG_QUALITY = 0.88
+import { PlainError } from './errors'
+
+// RoomFolk never shows a photo wider than about 700 pixels, so this is still
+// sharp on high-resolution phones while downloading several times faster.
+const MAX_SIDE = 1600
+const JPEG_QUALITY = 0.82
 
 // Redraws a photo as a new JPEG before upload. Only the picture itself is kept:
 // hidden details such as GPS position, camera model and capture time are left
@@ -12,7 +16,7 @@ export async function preparePhoto(file: Blob): Promise<Blob> {
       imageOrientation: 'from-image',
     })
   } catch {
-    throw new Error(
+    throw new PlainError(
       'This photograph could not be read. Please try another one.'
     )
   }
@@ -30,10 +34,11 @@ export async function preparePhoto(file: Blob): Promise<Blob> {
     const context = canvas.getContext('2d')
 
     if (!context) {
-      throw new Error('This browser could not prepare the photograph.')
+      throw new PlainError('This browser could not prepare the photograph.')
     }
 
     // JPEG has no transparency, so see-through areas become white.
+    context.imageSmoothingQuality = 'high'
     context.fillStyle = '#ffffff'
     context.fillRect(0, 0, canvas.width, canvas.height)
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
@@ -43,7 +48,7 @@ export async function preparePhoto(file: Blob): Promise<Blob> {
     )
 
     if (!photo) {
-      throw new Error('This browser could not prepare the photograph.')
+      throw new PlainError('This browser could not prepare the photograph.')
     }
 
     return photo

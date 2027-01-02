@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 
+import { explain } from "./lib/errors";
 import { ROOM_CATEGORIES } from "./lib/roomCategories";
 import { searchCreators, searchItems } from "./lib/rooms";
 import type { Creator, ItemResult, Room } from "./lib/rooms";
 import type { Links } from "./lib/useLinks";
+import LoadError from "./LoadError";
 import RoomCard, { ShopLink } from "./RoomCard";
 import RoomList from "./RoomList";
 
@@ -147,7 +149,8 @@ function CreatorAndItemResults({
 }) {
   const [creators, setCreators] = useState<Creator[]>([]);
   const [items, setItems] = useState<ItemResult[]>([]);
-  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -158,24 +161,27 @@ function CreatorAndItemResults({
 
         setCreators(foundCreators);
         setItems(foundItems);
+        setError("");
       })
       .catch((err: unknown) => {
         if (!active) return;
 
-        console.error("Search failed:", err);
-        setFailed(true);
+        setError(
+          explain("Creators and furniture could not be searched.", err)
+        );
       });
 
     return () => {
       active = false;
     };
-  }, [query]);
+  }, [query, attempt]);
 
-  if (failed) {
+  if (error) {
     return (
-      <p role="alert" className="rf-error">
-        Creators and furniture could not be searched. Please try again.
-      </p>
+      <LoadError
+        text={error}
+        onRetry={() => setAttempt((current) => current + 1)}
+      />
     );
   }
 

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLinks } from "./lib/useLinks";
 import CommunityFeed from "./CommunityFeed";
 import CreatorProfilePage from "./CreatorProfilePage";
+import LoadError from "./LoadError";
 import SearchPage from "./SearchPage";
 import "./community.css";
 
@@ -58,13 +59,16 @@ export default function Community({
 
   return (
     <div className="rf-community">
-      {[saves.error, follows.error].map(
-        (error) =>
-          error && (
+      {[saves, follows].map(
+        ({ error, ready, reload }) =>
+          error &&
+          (ready ? (
             <p key={error} role="alert" className="rf-error">
               {error}
             </p>
-          )
+          ) : (
+            <LoadError key={error} text={error} onRetry={reload} />
+          ))
       )}
 
       {creatorId && (

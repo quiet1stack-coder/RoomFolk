@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 
+import { explain } from "../lib/errors";
 import { supabase } from "../lib/supabase";
+import LoadError from "../LoadError";
 import "./safety.css";
 
 type BlockedCreator = { id: string; username: string };
@@ -9,6 +11,8 @@ export default function BlockedCreators() {
   const [blocked, setBlocked] = useState<BlockedCreator[] | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -22,7 +26,9 @@ export default function BlockedCreators() {
       if (!active) return;
 
       if (blocksError) {
-        setError(`Unable to load blocked creators: ${blocksError.message}`);
+        setLoadError(
+          explain("Your blocked creators could not be loaded.", blocksError)
+        );
         return;
       }
 
@@ -40,6 +46,7 @@ export default function BlockedCreators() {
         profiles?.forEach((profile) => names.set(profile.id, profile.username));
       }
 
+      setLoadError("");
       setBlocked(
         ids.map((id) => ({ id, username: names.get(id) ?? "RoomFolk Creator" }))
       );
@@ -50,7 +57,7 @@ export default function BlockedCreators() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
 
   async function unblock(id: string) {
     setSavingId(id);
@@ -64,7 +71,7 @@ export default function BlockedCreators() {
     setSavingId(null);
 
     if (unblockError) {
-      setError(`Unable to unblock: ${unblockError.message}`);
+      setError(explain("This creator could not be unblocked.", unblockError));
       return;
     }
 
@@ -81,7 +88,14 @@ export default function BlockedCreators() {
         </p>
       )}
 
-      {!blocked && !error && <p>Loading...</p>}
+      {loadError && (
+        <LoadError
+          text={loadError}
+          onRetry={() => setAttempt((current) => current + 1)}
+        />
+      )}
+
+      {!blocked && !loadError && <p>Loading...</p>}
 
       {blocked?.length === 0 && <p>You haven't blocked anyone.</p>}
 

@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
+import { explain } from "./lib/errors";
+import { signedInUserId } from "./lib/signedInUserId";
 import { supabase } from "./lib/supabase";
+import LoadError from "./LoadError";
 
 export default function EditCreatorProfile() {
   const [userId, setUserId] = useState<string | null>(null);
@@ -10,6 +13,8 @@ export default function EditCreatorProfile() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -17,40 +22,36 @@ export default function EditCreatorProfile() {
     async function loadProfile() {
       setLoading(true);
       setMessage("");
+      setLoadError("");
 
-      const { data: authData, error: authError } =
-        await supabase.auth.getUser();
+      try {
+        const id = await signedInUserId();
 
-      if (!active) return;
+        const { data, error } = await supabase
+          .from("profiles")
+          .select("username, bio")
+          .eq("id", id)
+          .maybeSingle();
 
-      if (authError || !authData.user) {
-        setMessage("Please sign in to edit your profile.");
-        setLoading(false);
-        return;
+        if (!active) return;
+        if (error) throw error;
+
+        setUserId(id);
+
+        if (data) {
+          setUsername(data.username);
+          setBio(data.bio ?? "");
+          setHasProfile(true);
+        } else {
+          setMessage("Choose a username to create your creator profile.");
+        }
+      } catch (err) {
+        if (!active) return;
+
+        setLoadError(explain("Your profile could not be loaded.", err));
+      } finally {
+        if (active) setLoading(false);
       }
-
-      const id = authData.user.id;
-      setUserId(id);
-
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("username, bio")
-        .eq("id", id)
-        .maybeSingle();
-
-      if (!active) return;
-
-      if (error) {
-        setMessage(`Unable to load profile: ${error.message}`);
-      } else if (data) {
-        setUsername(data.username);
-        setBio(data.bio ?? "");
-        setHasProfile(true);
-      } else {
-        setMessage("Choose a username to create your creator profile.");
-      }
-
-      setLoading(false);
     }
 
     void loadProfile();
@@ -58,7 +59,7 @@ export default function EditCreatorProfile() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
 
   async function saveProfile(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -89,14 +90,7 @@ export default function EditCreatorProfile() {
     setMessage("");
 
     try {
-      const { data: authData, error: authError } =
-        await supabase.auth.getUser();
-
-      if (
-        authError ||
-        !authData.user ||
-        authData.user.id !== userId
-      ) {
+      if ((await signedInUserId()) !== userId) {
         setMessage("Your session changed. Please sign in again.");
         return;
       }
@@ -121,15 +115,14 @@ export default function EditCreatorProfile() {
         return;
       }
 
-      if (error) {
-        setMessage(`Unable to save profile: ${error.message}`);
-        return;
-      }
+      if (error) throw error;
 
       setUsername(data.username);
       setBio(data.bio ?? "");
       setHasProfile(true);
       setMessage("Creator profile saved successfully!");
+    } catch (err) {
+      setMessage(explain("Your profile could not be saved.", err));
     } finally {
       setSaving(false);
     }
@@ -137,6 +130,16 @@ export default function EditCreatorProfile() {
 
   if (loading) {
     return <p>Loading creator profile...</p>;
+  }
+
+  // An empty form here would look as if the profile had been lost.
+  if (loadError) {
+    return (
+      <LoadError
+        text={loadError}
+        onRetry={() => setAttempt((current) => current + 1)}
+      />
+    );
   }
 
   return (

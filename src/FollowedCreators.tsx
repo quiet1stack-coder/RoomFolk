@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 
+import { explain } from "./lib/errors";
 import { supabase } from "./lib/supabase";
 import type { Links } from "./lib/useLinks";
 import LinkButton from "./LinkButton";
+import LoadError from "./LoadError";
 
 type FollowedCreatorsProps = {
   follows: Links;
@@ -18,7 +20,8 @@ export default function FollowedCreators({
   onOpenCreator,
 }: FollowedCreatorsProps) {
   const [creators, setCreators] = useState<Creator[]>([]);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
 
   const { ids } = follows;
 
@@ -35,20 +38,28 @@ export default function FollowedCreators({
       .then(({ data, error: loadError }) => {
         if (!active) return;
 
-        setError(Boolean(loadError));
-        setCreators(data ?? []);
+        if (loadError) {
+          setError(
+            explain("The creators you follow could not be loaded.", loadError)
+          );
+          return;
+        }
+
+        setError("");
+        setCreators(data);
       });
 
     return () => {
       active = false;
     };
-  }, [ids]);
+  }, [ids, attempt]);
 
   if (error) {
     return (
-      <p role="alert" style={{ color: "#b91c1c", marginBottom: "20px" }}>
-        The creators you follow could not be loaded.
-      </p>
+      <LoadError
+        text={error}
+        onRetry={() => setAttempt((current) => current + 1)}
+      />
     );
   }
 

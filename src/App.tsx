@@ -1,14 +1,18 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 
+import { explain, explainSignIn } from "./lib/errors";
 import { supabase } from "./lib/supabase";
+import { useOnline } from "./lib/useOnline";
 
 import CreateRoomPost from "./CreateRoomPost";
 import MyRooms from "./MyRooms";
 import Community from "./Community";
 import Followers from "./Followers";
 import EditCreatorProfile from "./EditCreatorProfile";
+import ErrorBoundary from "./ErrorBoundary";
+import ProfileReminder from "./ProfileReminder";
 
 import AdminReviewQueue from "./safety/AdminReviewQueue";
 import BlockedCreators from "./safety/BlockedCreators";
@@ -57,6 +61,8 @@ export default function App() {
   const [password, setPassword] = useState("");
 
   const [user, setUser] = useState<User | null>(null);
+  const [checkedSignIn, setCheckedSignIn] = useState(false);
+  const online = useOnline();
   const isAdmin = useIsAdmin(user?.id);
 
   const [message, setMessage] = useState("");
@@ -68,6 +74,9 @@ export default function App() {
 
   const [roomsRefreshKey, setRoomsRefreshKey] = useState(0);
 
+  // True while signing out on purpose, so only other endings are explained.
+  const leaving = useRef(false);
+
   useEffect(() => {
     let active = true;
 
@@ -78,10 +87,19 @@ export default function App() {
     });
 
     const { data: listener } =
-      supabase.auth.onAuthStateChange((_event, session) => {
-        if (active) {
-          setUser(session?.user ?? null);
+      supabase.auth.onAuthStateChange((event, session) => {
+        if (!active) return;
+
+        setUser(session?.user ?? null);
+        setCheckedSignIn(true);
+
+        if (event === "SIGNED_OUT" && !leaving.current) {
+          setMessage(
+            "You have been signed out. Please sign in again to continue."
+          );
         }
+
+        if (event === "SIGNED_OUT") leaving.current = false;
       });
 
     return () => {
@@ -97,20 +115,20 @@ export default function App() {
     setMessage("");
 
     try {
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email,
         password,
       });
 
-      if (error) {
-        setMessage(error.message);
-      } else {
-        setMessage(
-          "Registration submitted. Check your email for confirmation."
-        );
-      }
-    } catch {
-      setMessage("Unable to complete registration.");
+      if (error) throw error;
+
+      setMessage(
+        data.session
+          ? "Your account is ready. Welcome to RoomFolk!"
+          : "Check your email for a link to confirm your account. If you already have an account, choose Sign In instead."
+      );
+    } catch (err) {
+      setMessage(explainSignIn("Your account could not be created.", err));
     } finally {
       setLoading(false);
     }
@@ -127,14 +145,12 @@ export default function App() {
           password,
         });
 
-      if (error) {
-        setMessage(error.message);
-      } else {
-        setPage("home");
-        setMessage("Successfully signed in!");
-      }
-    } catch {
-      setMessage("Unable to sign in.");
+      if (error) throw error;
+
+      setPage("home");
+      setMessage("Successfully signed in!");
+    } catch (err) {
+      setMessage(explainSignIn("You could not be signed in.", err));
     } finally {
       setLoading(false);
     }
@@ -143,22 +159,22 @@ export default function App() {
   async function signOut() {
     setLoading(true);
     setMessage("");
+    leaving.current = true;
 
     try {
       const { error } = await supabase.auth.signOut();
 
-      if (error) {
-        setMessage(error.message);
-      } else {
-        setUser(null);
-        setPage("home");
-        setEmail("");
-        setPassword("");
-        setMessage("Successfully signed out.");
-      }
-    } catch {
-      setMessage("Unable to sign out.");
+      if (error) throw error;
+
+      setUser(null);
+      setPage("home");
+      setEmail("");
+      setPassword("");
+      setMessage("Successfully signed out.");
+    } catch (err) {
+      setMessage(explain("You are still signed in.", err));
     } finally {
+      leaving.current = false;
       setLoading(false);
     }
   }
@@ -182,6 +198,11 @@ export default function App() {
           <section>
             <h2>Create Room</h2>
 
+            <ProfileReminder
+              userId={user!.id}
+              onOpenProfile={() => changePage("profile")}
+            />
+
             <CreateRoomPost
               onRoomCreated={() => {
                 setRoomsRefreshKey((current) => current + 1);
@@ -198,6 +219,11 @@ export default function App() {
             <h2>My Rooms</h2>
 
             <HiddenRoomsNotice userId={user!.id} />
+
+            <ProfileReminder
+              userId={user!.id}
+              onOpenProfile={() => changePage("profile")}
+            />
 
             <MyRooms refreshKey={roomsRefreshKey} />
           </section>
@@ -220,7 +246,13 @@ export default function App() {
             <EditCreatorProfile />
             <Followers userId={user!.id} onOpenCreator={setFollowerId} />
             <BlockedCreators />
-            <DeleteAccount />
+            <DeleteAccount
+              onDeleted={() => {
+                leaving.current = true;
+                setPage("home");
+                setMessage("Your account has been deleted.");
+              }}
+            />
           </section>
         );
 
@@ -394,6 +426,14 @@ export default function App() {
             color: #334155;
           }
 
+          .rf-offline {
+            margin: 0;
+            padding: 10px 20px;
+            background: #fef3c7;
+            color: #78350f;
+            text-align: center;
+          }
+
           .rf-nav-button:focus-visible,
           .rf-primary-button:focus-visible,
           .rf-secondary-button:focus-visible {
@@ -454,7 +494,15 @@ export default function App() {
         </div>
       </header>
 
-      {user ? (
+      {!online && (
+        <p className="rf-offline" role="status">
+          You're offline. Check your connection to keep using RoomFolk.
+        </p>
+      )}
+
+      {!checkedSignIn ? (
+        <p className="rf-status">Loading RoomFolk...</p>
+      ) : user ? (
         <>
           <nav className="rf-nav" aria-label="Main navigation">
             <div className="rf-nav-inner">
@@ -491,7 +539,9 @@ export default function App() {
 
           <div className="rf-content">
             <div className="rf-panel">
-              {renderPage()}
+              <ErrorBoundary key={page}>
+                {renderPage()}
+              </ErrorBoundary>
             </div>
           </div>
         </>

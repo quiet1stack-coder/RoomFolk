@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 
+import { explain, PlainError } from "./lib/errors";
 import { supabase } from "./lib/supabase";
+import LoadError from "./LoadError";
 import SafetyActions from "./safety/SafetyActions";
 
 type RoomComment = {
@@ -104,6 +106,7 @@ function CommentPanel({
   const [savingEdit, setSavingEdit] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+  const [loadError, setLoadError] = useState("");
 
   const inputId = useId();
   const requestId = useRef(0);
@@ -153,11 +156,11 @@ function CommentPanel({
         setComments(rows);
         setHasOlder((data ?? []).length > count);
         setLoaded(true);
+        setLoadError("");
       } catch (err) {
         if (!isCurrent()) return;
 
-        console.error("Unable to load comments:", err);
-        setMessage("Comments could not be loaded.");
+        setLoadError(explain("Comments could not be loaded.", err));
       } finally {
         if (isCurrent()) setLoading(false);
       }
@@ -193,9 +196,12 @@ function CommentPanel({
       setDraft("");
       await loadComments(Math.max(pageSize, comments.length + 1));
     } catch (err) {
-      console.error("Unable to post comment:", err);
+      const text = explain("Your comment could not be posted.", err);
+
       setMessage(
-        "Your comment could not be posted. The room may no longer be published."
+        (err as { code?: string }).code === "42501"
+          ? "Your comment could not be posted. The room may no longer be published."
+          : text
       );
     } finally {
       setPosting(false);
@@ -221,7 +227,9 @@ function CommentPanel({
         .maybeSingle();
 
       if (error) throw error;
-      if (!data) throw new Error("The comment no longer exists.");
+      if (!data) throw new PlainError(
+          "Your change could not be saved. The room or comment may no longer be available."
+        );
 
       setComments((current) =>
         current.map((item) =>
@@ -230,13 +238,12 @@ function CommentPanel({
       );
       setEditing(null);
     } catch (err) {
-      console.error("Unable to edit comment:", err);
+      const text = explain("Your change could not be saved.", err);
 
-      const code = (err as { code?: string }).code;
       setMessage(
-        code === "P0001"
+        (err as { code?: string }).code === "P0001"
           ? "This comment has been edited too many times to change again."
-          : "Your change could not be saved. The room or comment may no longer be available."
+          : text
       );
     } finally {
       setSavingEdit(false);
@@ -263,8 +270,7 @@ function CommentPanel({
         current.filter((item) => item.id !== comment.id)
       );
     } catch (err) {
-      console.error("Unable to delete comment:", err);
-      setMessage("The comment could not be deleted. Please try again.");
+      setMessage(explain("The comment could not be deleted.", err));
     } finally {
       setDeletingId(null);
     }
@@ -311,6 +317,15 @@ function CommentPanel({
         <p role="alert" style={{ color: "#b91c1c", marginTop: "10px" }}>
           {message}
         </p>
+      )}
+
+      {loadError && (
+        <LoadError
+          text={loadError}
+          onRetry={() =>
+            void loadComments(Math.max(pageSize, comments.length))
+          }
+        />
       )}
 
       {loading && <p style={{ marginTop: "12px" }}>Loading comments...</p>}

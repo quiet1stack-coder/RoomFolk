@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 
+import { explain } from "../lib/errors";
 import { supabase } from "../lib/supabase";
 import { reportReasons } from "./reportReasons";
 import "./safety.css";
@@ -76,7 +77,7 @@ export default function SafetyActions({
     setSaving(false);
 
     if (reportError) {
-      setError(`Unable to send your report: ${reportError.message}`);
+      setError(explain("Your report could not be sent.", reportError));
       return;
     }
 
@@ -100,7 +101,7 @@ export default function SafetyActions({
 
     // 23505 means this person is already blocked.
     if (blockError && blockError.code !== "23505") {
-      setError(`Unable to block ${ownerName}: ${blockError.message}`);
+      setError(explain(`${ownerName} could not be blocked.`, blockError));
       return;
     }
 
