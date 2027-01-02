@@ -4,6 +4,7 @@ import { linkTo } from "./lib/router";
 import { validProductUrl } from "./lib/rooms";
 import type { Room } from "./lib/rooms";
 import type { Links } from "./lib/useLinks";
+import Avatar from "./Avatar";
 import LinkButton from "./LinkButton";
 import RoomComments from "./RoomComments";
 import RoomPhoto from "./RoomPhoto";
@@ -34,9 +35,7 @@ export default function RoomCard({
     <article className="rf-card" aria-label={room.title}>
       <header className="rf-card-header">
         <div className="rf-author">
-          <span className="rf-avatar" aria-hidden="true">
-            {(room.creatorName ?? "R").charAt(0).toUpperCase()}
-          </span>
+          <Avatar path={room.creatorAvatar} name={room.creatorName} />
 
           <span>
             <span className="rf-muted">Posted by </span>

@@ -98,7 +98,7 @@ export const legalPages: LegalPage[] = [
         heading: "2. What we collect",
         list: [
           "Account: your email address, your password, and when you confirmed your age and accepted the terms. Our sign-in provider stores the password in scrambled (hashed) form, so we can't read it.",
-          "Profile: your username and biography.",
+          "Profile: your username, biography and, if you add one, your profile picture.",
           "Rooms: photos, titles, categories, and furniture tags with retailer names and links.",
           "Activity: rooms you save, creators you follow, and comments you write.",
           "Safety: any suspension of your account and its reason, the people you block, and any reports you send.",
@@ -115,6 +115,7 @@ export const legalPages: LegalPage[] = [
         heading: "4. Who can see what",
         list: [
           "Published rooms, their tags, your username and your biography can be seen by people signed in to RoomFolk.",
+          "Your profile picture can be seen by people signed in to RoomFolk, except anyone you have blocked or who has blocked you. When you change or remove it, the old picture is deleted.",
           "Your comments can be seen by people who can see the room. If you edit a comment, it is marked as edited. What you save is visible only to you in the app.",
           "When you follow a creator, that creator can see that you follow them. Other people can't see who you follow or who follows you.",
           "Unpublished rooms can be seen only by you in the app. People who run RoomFolk's systems can access stored data when needed to operate or secure the service.",
@@ -144,7 +145,7 @@ export const legalPages: LegalPage[] = [
       {
         heading: "8. Keeping and deleting data",
         text: [
-          "We keep your information while you have an account. You can delete your account in My Profile. This deletes your profile, rooms, photos, tags, comments, saved rooms, follows and blocks from the live service. Backup copies expire within [BACKUP PERIOD].",
+          "We keep your information while you have an account. You can delete your account in My Profile. This deletes your profile, profile picture, rooms, photos, tags, comments, saved rooms, follows and blocks from the live service. Backup copies expire within [BACKUP PERIOD].",
           "You can edit or delete a room in My Rooms. Deleting a room also deletes its photo, tags and comments. If someone has reported the room, we keep the reported photo until an admin has reviewed the report, and remove it the next time you open My Rooms after that.",
           "If you edit a comment, we keep its earlier wording so an edit can't hide something from a report. It is deleted when the comment is deleted, except for any copy already in a report.",
           "Reports are kept after an account is deleted so we can deal with abuse. The link to the deleted account is removed, but the reported room's title or comment and the report's text stay for [REPORT RETENTION PERIOD].",

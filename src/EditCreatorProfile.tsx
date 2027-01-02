@@ -3,11 +3,14 @@ import { explain } from "./lib/errors";
 import { signedInUserId } from "./lib/signedInUserId";
 import { supabase } from "./lib/supabase";
 import LoadError from "./LoadError";
+import ProfilePicture from "./ProfilePicture";
 
 export default function EditCreatorProfile() {
   const [userId, setUserId] = useState<string | null>(null);
   const [username, setUsername] = useState("");
   const [bio, setBio] = useState("");
+  const [savedName, setSavedName] = useState("");
+  const [avatarPath, setAvatarPath] = useState<string | null>(null);
   const [hasProfile, setHasProfile] = useState(false);
 
   const [loading, setLoading] = useState(true);
@@ -29,7 +32,7 @@ export default function EditCreatorProfile() {
 
         const { data, error } = await supabase
           .from("profiles")
-          .select("username, bio")
+          .select("username, bio, avatar_path")
           .eq("id", id)
           .maybeSingle();
 
@@ -40,6 +43,8 @@ export default function EditCreatorProfile() {
 
         if (data) {
           setUsername(data.username);
+          setSavedName(data.username);
+          setAvatarPath(data.avatar_path);
           setBio(data.bio ?? "");
           setHasProfile(true);
         } else {
@@ -118,6 +123,7 @@ export default function EditCreatorProfile() {
       if (error) throw error;
 
       setUsername(data.username);
+      setSavedName(data.username);
       setBio(data.bio ?? "");
       setHasProfile(true);
       setMessage("Creator profile saved successfully!");
@@ -159,6 +165,18 @@ export default function EditCreatorProfile() {
       <p style={{ color: "#475569" }}>
         Manage the information visitors see on your published rooms.
       </p>
+
+      {userId && hasProfile ? (
+        <ProfilePicture
+          userId={userId}
+          username={savedName}
+          initialPath={avatarPath}
+        />
+      ) : (
+        <p style={{ color: "#475569" }}>
+          You can add a profile picture after you save your username.
+        </p>
+      )}
 
       <form onSubmit={saveProfile}>
         <div style={{ marginBottom: "18px" }}>

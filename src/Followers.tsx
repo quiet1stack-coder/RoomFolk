@@ -3,12 +3,17 @@ import { useEffect, useState } from "react";
 import { explain } from "./lib/errors";
 import { linkTo } from "./lib/router";
 import { supabase } from "./lib/supabase";
+import Avatar from "./Avatar";
 import LoadError from "./LoadError";
 import "./community.css";
 
 const limit = 100;
 
-type Follower = { id: string; username: string | null };
+type Follower = {
+  id: string;
+  username: string | null;
+  avatar_path: string | null;
+};
 
 // The people who follow you, newest first. The database shows this list only
 // to you, never to other people.
@@ -37,25 +42,28 @@ export default function Followers({ userId }: { userId: string }) {
       }
 
       const ids = data.map((row) => row.follower_id as string);
-      const names = new Map<string, string>();
+      const profilesById = new Map<string, Follower>();
 
       if (ids.length > 0) {
         const { data: profiles } = await supabase
           .from("profiles")
-          .select("id, username")
+          .select("id, username, avatar_path")
           .in("id", ids);
 
         if (!active) return;
 
         profiles?.forEach((profile) =>
-          names.set(profile.id, profile.username)
+          profilesById.set(profile.id, profile)
         );
       }
 
       setError("");
       setTotal(count ?? ids.length);
       setFollowers(
-        ids.map((id) => ({ id, username: names.get(id) ?? null }))
+        ids.map(
+          (id) =>
+            profilesById.get(id) ?? { id, username: null, avatar_path: null }
+        )
       );
     }
 
@@ -92,6 +100,10 @@ export default function Followers({ userId }: { userId: string }) {
                   className="rf-name-button"
                   href={linkTo({ page: "creator", id: follower.id })}
                 >
+                  <Avatar
+                    path={follower.avatar_path}
+                    name={follower.username}
+                  />
                   {follower.username}
                 </a>
               ) : (

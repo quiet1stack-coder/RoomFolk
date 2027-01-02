@@ -20,13 +20,19 @@ export type Room = {
   created_at: string;
   product_tags: ProductTag[];
   creatorName: string | null;
+  creatorAvatar: string | null;
 };
 
-export type Creator = { id: string; username: string; bio: string | null };
+export type Creator = {
+  id: string;
+  username: string;
+  bio: string | null;
+  avatar_path: string | null;
+};
 
 export type ItemResult = ProductTag & { room: Room };
 
-type RoomRow = Omit<Room, "creatorName">;
+type RoomRow = Omit<Room, "creatorName" | "creatorAvatar">;
 
 // Which list of rooms to show. Every list is newest first.
 export type RoomSource =
@@ -66,25 +72,29 @@ function startQuery(source: RoomSource) {
   }
 }
 
-async function addCreatorNames(rows: RoomRow[]): Promise<Room[]> {
+async function addCreators(rows: RoomRow[]): Promise<Room[]> {
   const ownerIds = [...new Set(rows.map((row) => row.owner_id))];
-  const names = new Map<string, string>();
+  const creators = new Map<
+    string,
+    { username: string; avatar_path: string | null }
+  >();
 
   if (ownerIds.length > 0) {
     const { data, error } = await supabase
       .from("profiles")
-      .select("id, username")
+      .select("id, username, avatar_path")
       .in("id", ownerIds);
 
     // Rooms are still worth showing without their creators' names.
     if (error) console.error("Creator names unavailable:", error.message);
 
-    data?.forEach((profile) => names.set(profile.id, profile.username));
+    data?.forEach((profile) => creators.set(profile.id, profile));
   }
 
   return rows.map((row) => ({
     ...row,
-    creatorName: names.get(row.owner_id) ?? null,
+    creatorName: creators.get(row.owner_id)?.username ?? null,
+    creatorAvatar: creators.get(row.owner_id)?.avatar_path ?? null,
   }));
 }
 
@@ -113,7 +123,7 @@ export async function loadRooms(
   const rows = (data ?? []) as unknown as RoomRow[];
 
   return {
-    rooms: await addCreatorNames(rows.slice(0, PAGE_SIZE)),
+    rooms: await addCreators(rows.slice(0, PAGE_SIZE)),
     next: rows[PAGE_SIZE]?.created_at ?? null,
   };
 }
@@ -130,13 +140,13 @@ export async function loadRoom(id: string): Promise<Room | null> {
   if (error) throw error;
   if (!data) return null;
 
-  return (await addCreatorNames([data as unknown as RoomRow]))[0];
+  return (await addCreators([data as unknown as RoomRow]))[0];
 }
 
 export async function searchCreators(text: string): Promise<Creator[]> {
   const { data, error } = await supabase
     .rpc("search_creators", { search_text: text })
-    .select("id, username, bio")
+    .select("id, username, bio, avatar_path")
     .order("username")
     .limit(PAGE_SIZE);
 
@@ -160,7 +170,7 @@ export async function searchItems(text: string): Promise<ItemResult[]> {
   const items = (data ?? []) as unknown as (ProductTag & {
     rooms: RoomRow;
   })[];
-  const rooms = await addCreatorNames(items.map((item) => item.rooms));
+  const rooms = await addCreators(items.map((item) => item.rooms));
 
   return items.map(({ rooms: _room, ...item }, index) => ({
     ...item,
