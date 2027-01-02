@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./lib/supabase";
+import SafetyActions from "./safety/SafetyActions";
 
 type CreatorProfile = {
   id: string;
@@ -19,11 +20,13 @@ type CreatorRoom = {
 
 type CreatorProfilePageProps = {
   creatorId: string;
+  onBlocked?: () => void;
   onBack?: () => void;
 };
 
 export default function CreatorProfilePage({
   creatorId,
+  onBlocked,
   onBack,
 }: CreatorProfilePageProps) {
   const [profile, setProfile] = useState<CreatorProfile | null>(null);
@@ -204,6 +207,14 @@ export default function CreatorProfilePage({
               {rooms.length} published{" "}
               {rooms.length === 1 ? "room" : "rooms"}
             </p>
+
+            {onBlocked && (
+              <SafetyActions
+                ownerId={creatorId}
+                ownerName={profile.username}
+                onBlocked={onBlocked}
+              />
+            )}
           </header>
 
           <h2>Published Rooms</h2>
