@@ -1,18 +1,18 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 
 import { supabase } from "./lib/supabase";
 
-import RoomSecurityTest from "./RoomSecurityTest";
-import RoomPhotoUpload from "./RoomPhotoUpload";
-import PhotoSecurityTest from "./PhotoSecurityTest";
-import PhotoDeleteTest from "./PhotoDeleteTest";
 import CreateRoomPost from "./CreateRoomPost";
 import MyRooms from "./MyRooms";
-import ProductTagSecurityTest from "./ProductTagSecurityTest";
 import DiscoverRooms from "./DiscoverRooms";
 import EditCreatorProfile from "./EditCreatorProfile";
+
+// Available under "npm run dev" only. Production builds leave this code out.
+const DeveloperTools = import.meta.env.DEV
+  ? lazy(() => import("./DeveloperTools"))
+  : null;
 
 type Page =
   | "home"
@@ -32,7 +32,15 @@ const navigation: {
   { id: "create", label: "Create Room", icon: "➕" },
   { id: "rooms", label: "My Rooms", icon: "🛋️" },
   { id: "profile", label: "My Profile", icon: "👤" },
-  { id: "developer", label: "Developer Tools", icon: "🧪" },
+  ...(DeveloperTools
+    ? [
+        {
+          id: "developer" as const,
+          label: "Developer Tools",
+          icon: "🧪",
+        },
+      ]
+    : []),
 ];
 
 export default function App() {
@@ -241,30 +249,16 @@ export default function App() {
       case "profile":
         return (
           <section>
-            <EditCreatorProfile userId={user!.id} />
+            <EditCreatorProfile />
           </section>
         );
 
       case "developer":
-        return (
-          <section>
-            <h2>Developer Tools</h2>
-
-            <p className="rf-muted">
-              Development and security testing components.
-            </p>
-
-            <RoomSecurityTest />
-
-            <RoomPhotoUpload />
-
-            <PhotoSecurityTest />
-
-            <PhotoDeleteTest />
-
-            <ProductTagSecurityTest />
-          </section>
-        );
+        return DeveloperTools ? (
+          <Suspense fallback={<p>Loading developer tools...</p>}>
+            <DeveloperTools />
+          </Suspense>
+        ) : null;
 
       default:
         return null;
@@ -280,6 +274,8 @@ export default function App() {
             font-family: Arial, sans-serif;
             background: #f8fafc;
             color: #0f172a;
+            color-scheme: light;
+            --text-h: #0f172a;
           }
 
           .rf-app * {

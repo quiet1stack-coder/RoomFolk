@@ -5,6 +5,7 @@ export default function EditCreatorProfile() {
   const [userId, setUserId] = useState<string | null>(null);
   const [username, setUsername] = useState("");
   const [bio, setBio] = useState("");
+  const [hasProfile, setHasProfile] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -44,8 +45,9 @@ export default function EditCreatorProfile() {
       } else if (data) {
         setUsername(data.username);
         setBio(data.bio ?? "");
+        setHasProfile(true);
       } else {
-        setMessage("No creator profile found.");
+        setMessage("Choose a username to create your creator profile.");
       }
 
       setLoading(false);
@@ -99,15 +101,25 @@ export default function EditCreatorProfile() {
         return;
       }
 
-      const { data, error } = await supabase
-        .from("profiles")
-        .update({
-          username: cleanUsername,
-          bio: cleanBio || null,
-        })
-        .eq("id", userId)
+      const values = {
+        username: cleanUsername,
+        bio: cleanBio || null,
+      };
+
+      // New accounts have no profile yet, so their first save creates it.
+      const profiles = supabase.from("profiles");
+      const request = hasProfile
+        ? profiles.update(values).eq("id", userId)
+        : profiles.insert({ id: userId, ...values });
+
+      const { data, error } = await request
         .select("id, username, bio")
         .single();
+
+      if (error?.code === "23505") {
+        setMessage("That username is already taken. Please choose another.");
+        return;
+      }
 
       if (error) {
         setMessage(`Unable to save profile: ${error.message}`);
@@ -116,6 +128,7 @@ export default function EditCreatorProfile() {
 
       setUsername(data.username);
       setBio(data.bio ?? "");
+      setHasProfile(true);
       setMessage("Creator profile saved successfully!");
     } finally {
       setSaving(false);
