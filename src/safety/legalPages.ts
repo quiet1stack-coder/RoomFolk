@@ -18,13 +18,13 @@ export const legalPages: LegalPage[] = [
       {
         heading: "1. About RoomFolk",
         text: [
-          `RoomFolk is run by ${operator}. These terms apply when you create an account or use RoomFolk. Last updated: [DATE].`,
+          `RoomFolk is run by ${operator}, in South Carolina, United States. These terms apply when you create an account or use RoomFolk. Last updated: [DATE].`,
         ],
       },
       {
         heading: "2. Who can use it",
         text: [
-          "You must be at least [MINIMUM AGE, SUGGESTED 18] years old. Keep your password private. You are responsible for what happens on your account.",
+          "You must be at least 18 years old. Keep your password private. You are responsible for what happens on your account.",
         ],
       },
       {
@@ -73,7 +73,7 @@ export const legalPages: LegalPage[] = [
       {
         heading: "9. Responsibility and disputes",
         text: [
-          "RoomFolk is provided as it is, and may change or be unavailable at times. [LAWYER: ADD WARRANTY DISCLAIMER, LIMIT OF LIABILITY, GOVERNING LAW AND DISPUTE TERMS FOR THE RIGHT STATE OR COUNTRY.]",
+          "RoomFolk is provided as it is, and may change or be unavailable at times. [LAWYER: ADD WARRANTY DISCLAIMER, LIMIT OF LIABILITY, GOVERNING LAW AND DISPUTE TERMS. ROOMFOLK IS RUN FROM SOUTH CAROLINA.]",
         ],
       },
       {
@@ -91,13 +91,13 @@ export const legalPages: LegalPage[] = [
       {
         heading: "1. Who we are",
         text: [
-          `RoomFolk is run by ${operator}. Contact: ${contact}. Last updated: [DATE].`,
+          `RoomFolk is run by ${operator}, in South Carolina, United States. Contact: ${contact}. Last updated: [DATE].`,
         ],
       },
       {
         heading: "2. What we collect",
         list: [
-          "Account: your email address and password. Our sign-in provider stores the password in scrambled (hashed) form, so we can't read it.",
+          "Account: your email address, your password, and when you confirmed your age and accepted the terms. Our sign-in provider stores the password in scrambled (hashed) form, so we can't read it.",
           "Profile: your username and biography.",
           "Rooms: photos, titles, categories, and furniture tags with retailer names and links.",
           "Activity: rooms you save, creators you follow, and comments you write.",
@@ -158,7 +158,7 @@ export const legalPages: LegalPage[] = [
       {
         heading: "10. Children",
         text: [
-          "RoomFolk is not for anyone under [MINIMUM AGE, SUGGESTED 18]. If you believe a child has an account, contact us and we will remove it.",
+          "RoomFolk is not for anyone under 18. If you believe someone under 18 has an account, contact us and we will remove it.",
         ],
       },
       {
