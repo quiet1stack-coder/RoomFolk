@@ -8,8 +8,19 @@ import "./community.css";
 
 // The feed and search pages. Both can open a creator's page on top, and go
 // back to exactly where you were.
-export default function Community({ page }: { page: "home" | "search" }) {
-  const [creatorId, setCreatorId] = useState<string | null>(null);
+// Another page can also open a creator directly, and get its own page back after.
+export default function Community({
+  page,
+  startCreatorId,
+  onLeave,
+}: {
+  page: "home" | "search";
+  startCreatorId?: string;
+  onLeave?: () => void;
+}) {
+  const [creatorId, setCreatorId] = useState<string | null>(
+    startCreatorId ?? null
+  );
   const [blocks, setBlocks] = useState(0);
 
   const saves = useLinks("saved_rooms", "saved rooms");
@@ -28,6 +39,11 @@ export default function Community({ page }: { page: "home" | "search" }) {
   }, [creatorId]);
 
   function handleBlocked() {
+    if (onLeave) {
+      onLeave();
+      return;
+    }
+
     // Load everything again, without the blocked person.
     scrollPosition.current = 0;
     setCreatorId(null);
@@ -56,18 +72,20 @@ export default function Community({ page }: { page: "home" | "search" }) {
           key={creatorId}
           creatorId={creatorId}
           follows={follows}
-          onBack={() => setCreatorId(null)}
+          onBack={onLeave ?? (() => setCreatorId(null))}
           {...shared}
         />
       )}
 
-      <div key={blocks} hidden={creatorId !== null}>
-        {page === "home" ? (
-          <CommunityFeed follows={follows} {...shared} />
-        ) : (
-          <SearchPage {...shared} />
-        )}
-      </div>
+      {!startCreatorId && (
+        <div key={blocks} hidden={creatorId !== null}>
+          {page === "home" ? (
+            <CommunityFeed follows={follows} {...shared} />
+          ) : (
+            <SearchPage {...shared} />
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -9,6 +9,7 @@ type RoomComment = {
   author_id: string;
   body: string;
   created_at: string;
+  edited_at: string | null;
 };
 
 type RoomCommentsProps = {
@@ -30,6 +31,19 @@ const linkButtonStyle = {
   cursor: "pointer",
   textDecoration: "underline",
   fontSize: "14px",
+} as const;
+
+const textareaStyle = {
+  display: "block",
+  width: "100%",
+  boxSizing: "border-box",
+  margin: "6px 0 8px",
+  padding: "10px",
+  border: "1px solid #94a3b8",
+  borderRadius: "8px",
+  resize: "vertical",
+  font: "inherit",
+  fontSize: "15px",
 } as const;
 
 export default function RoomComments({
@@ -83,6 +97,11 @@ function CommentPanel({
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [posting, setPosting] = useState(false);
+  const [editing, setEditing] = useState<{
+    id: string;
+    text: string;
+  } | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
 
@@ -98,7 +117,7 @@ function CommentPanel({
       try {
         const { data, error } = await supabase
           .from("comments")
-          .select("id, author_id, body, created_at")
+          .select("id, author_id, body, created_at, edited_at")
           .eq("room_id", roomId)
           .order("created_at", { ascending: false })
           .order("id")
@@ -183,6 +202,47 @@ function CommentPanel({
     }
   }
 
+  async function saveEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const body = editing?.text.trim();
+    if (!editing || !body || savingEdit) return;
+
+    setSavingEdit(true);
+    setMessage("");
+
+    try {
+      // The database sets the edited time and keeps the earlier wording.
+      const { data, error } = await supabase
+        .from("comments")
+        .update({ body })
+        .eq("id", editing.id)
+        .select("body, edited_at")
+        .maybeSingle();
+
+      if (error) throw error;
+      if (!data) throw new Error("The comment no longer exists.");
+
+      setComments((current) =>
+        current.map((item) =>
+          item.id === editing.id ? { ...item, ...data } : item
+        )
+      );
+      setEditing(null);
+    } catch (err) {
+      console.error("Unable to edit comment:", err);
+
+      const code = (err as { code?: string }).code;
+      setMessage(
+        code === "P0001"
+          ? "This comment has been edited too many times to change again."
+          : "Your change could not be saved. The room or comment may no longer be available."
+      );
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
   async function deleteComment(comment: RoomComment) {
     if (!window.confirm("Delete this comment? This cannot be undone.")) {
       return;
@@ -235,18 +295,7 @@ function CommentPanel({
           maxLength={maxLength}
           rows={2}
           onChange={(event) => setDraft(event.target.value)}
-          style={{
-            display: "block",
-            width: "100%",
-            boxSizing: "border-box",
-            margin: "6px 0 8px",
-            padding: "10px",
-            border: "1px solid #94a3b8",
-            borderRadius: "8px",
-            resize: "vertical",
-            font: "inherit",
-            fontSize: "15px",
-          }}
+          style={textareaStyle}
         />
 
         <button
@@ -274,10 +323,11 @@ function CommentPanel({
 
       <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
         {comments.map((comment) => {
+          const isMine = comment.author_id === currentUserId;
+          const isEditing = editing?.id === comment.id;
           const canDelete =
             currentUserId !== null &&
-            (comment.author_id === currentUserId ||
-              roomOwnerId === currentUserId);
+            (isMine || roomOwnerId === currentUserId);
 
           return (
             <li
@@ -308,20 +358,77 @@ function CommentPanel({
                     timeStyle: "short",
                   })}
                 </time>
+                {comment.edited_at && (
+                  <span
+                    title={new Date(comment.edited_at).toLocaleString()}
+                  >
+                    {" "}
+                    · Edited
+                  </span>
+                )}
               </p>
 
-              <p
-                style={{
-                  margin: "4px 0 0",
-                  fontSize: "15px",
-                  whiteSpace: "pre-wrap",
-                  overflowWrap: "anywhere",
-                }}
-              >
-                {comment.body}
-              </p>
+              {isEditing ? (
+                <form onSubmit={(event) => void saveEdit(event)}>
+                  <textarea
+                    aria-label="Edit your comment"
+                    autoFocus
+                    value={editing.text}
+                    maxLength={maxLength}
+                    rows={3}
+                    onChange={(event) =>
+                      setEditing({ id: comment.id, text: event.target.value })
+                    }
+                    style={textareaStyle}
+                  />
 
-              {canDelete && (
+                  <div style={{ display: "flex", gap: "8px" }}>
+                    <button
+                      type="submit"
+                      className="rf-primary-button"
+                      disabled={savingEdit || !editing.text.trim()}
+                    >
+                      {savingEdit ? "Saving..." : "Save"}
+                    </button>
+
+                    <button
+                      type="button"
+                      className="rf-secondary-button"
+                      disabled={savingEdit}
+                      onClick={() => setEditing(null)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <p
+                  style={{
+                    margin: "4px 0 0",
+                    fontSize: "15px",
+                    whiteSpace: "pre-wrap",
+                    overflowWrap: "anywhere",
+                  }}
+                >
+                  {comment.body}
+                </p>
+              )}
+
+              {isMine && !isEditing && (
+                <button
+                  type="button"
+                  disabled={savingEdit}
+                  onClick={() => {
+                    setMessage("");
+                    setEditing({ id: comment.id, text: comment.body });
+                  }}
+                  style={{ ...linkButtonStyle, marginRight: "16px" }}
+                >
+                  Edit
+                </button>
+              )}
+
+              {canDelete && !isEditing && (
                 <button
                   type="button"
                   disabled={deletingId === comment.id}

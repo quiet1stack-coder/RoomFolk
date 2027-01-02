@@ -7,6 +7,7 @@ import { supabase } from "./lib/supabase";
 import CreateRoomPost from "./CreateRoomPost";
 import MyRooms from "./MyRooms";
 import Community from "./Community";
+import Followers from "./Followers";
 import EditCreatorProfile from "./EditCreatorProfile";
 
 import AdminReviewQueue from "./safety/AdminReviewQueue";
@@ -63,6 +64,7 @@ export default function App() {
 
   const [page, setPage] = useState<Page>("home");
   const [visit, setVisit] = useState(0);
+  const [followerId, setFollowerId] = useState<string | null>(null);
 
   const [roomsRefreshKey, setRoomsRefreshKey] = useState(0);
 
@@ -164,6 +166,7 @@ export default function App() {
   function changePage(nextPage: Page) {
     setPage(nextPage);
     setVisit((current) => current + 1);
+    setFollowerId(null);
     setMessage("");
   }
 
@@ -201,9 +204,21 @@ export default function App() {
         );
 
       case "profile":
+        // A follower's page opens on top, and Back returns to My Profile.
+        if (followerId) {
+          return (
+            <Community
+              page="home"
+              startCreatorId={followerId}
+              onLeave={() => setFollowerId(null)}
+            />
+          );
+        }
+
         return (
           <section>
             <EditCreatorProfile />
+            <Followers userId={user!.id} onOpenCreator={setFollowerId} />
             <BlockedCreators />
             <DeleteAccount />
           </section>

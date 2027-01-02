@@ -8,6 +8,8 @@ type CommentReport = {
   id: string;
   comment_id: string | null;
   comment_body: string;
+  earlier_versions: string[];
+  current_body: string | null;
   room_title: string;
   reason: string;
   details: string | null;
@@ -106,6 +108,34 @@ export default function AdminCommentReports({
             <blockquote className="rf-report-quote">
               {report.comment_body}
             </blockquote>
+
+            {report.earlier_versions.length > 0 && (
+              <>
+                <p>
+                  <strong>Edited before it was reported.</strong> Earlier
+                  wording, oldest first:
+                </p>
+
+                {report.earlier_versions.map((body, index) => (
+                  <blockquote key={index} className="rf-report-quote">
+                    {body}
+                  </blockquote>
+                ))}
+              </>
+            )}
+
+            {report.current_body !== null &&
+              report.current_body !== report.comment_body && (
+                <>
+                  <p>
+                    <strong>Edited since it was reported.</strong> It now says:
+                  </p>
+
+                  <blockquote className="rf-report-quote">
+                    {report.current_body}
+                  </blockquote>
+                </>
+              )}
 
             <p>
               <strong>Reason:</strong>{" "}
