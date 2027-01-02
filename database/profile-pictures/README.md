@@ -4,7 +4,7 @@ Run this in the Supabase SQL Editor before using a version of the app that shows
 
 | File | What it does | Status |
 | --- | --- | --- |
-| `profile-pictures.sql` | Adds `profiles.avatar_path` and lets signed-in people open the pictures in use | Not applied yet |
+| `profile-pictures.sql` | Adds `profiles.avatar_path` and lets signed-in people open the pictures in use | Applied to RoomFolk Dev 2027-01-02 |
 
 Undo with `profile-pictures-undo.sql`. People would have to choose their pictures again.
 
