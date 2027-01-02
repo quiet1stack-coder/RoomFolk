@@ -301,3 +301,51 @@ a.rf-shop-item:hover {
   color: #1e3a8a;
   text-align: left;
 }
+
+/* My Rooms */
+.rf-room-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.rf-edit-room {
+  margin-top: 20px;
+  text-align: left;
+  color: #0f172a;
+}
+
+.rf-edit-room input,
+.rf-edit-room select {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 8px 0 18px;
+  padding: 12px;
+  border: 1px solid #94a3b8;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  font: inherit;
+  font-size: 16px;
+}
+
+.rf-edit-room img {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+}
+
+.rf-edit-room p {
+  margin-top: 12px;
+}
+
+.rf-saved-notice {
+  color: #166534;
+  font-weight: 600;
+}
+
+.rf-saved-notice:not(:empty) {
+  margin: 14px 0;
+}
