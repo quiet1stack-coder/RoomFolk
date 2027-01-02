@@ -40,6 +40,7 @@ import BlockedCreators from "./safety/BlockedCreators";
 import DeleteAccount from "./safety/DeleteAccount";
 import HiddenRoomsNotice from "./safety/HiddenRoomsNotice";
 import LegalFooter from "./safety/LegalFooter";
+import SuspensionNotice from "./safety/SuspensionNotice";
 import { useIsAdmin } from "./safety/useIsAdmin";
 
 // Available under "npm run dev" only. Production builds leave this code out.
@@ -626,6 +627,8 @@ export default function App() {
           </nav>
 
           <div className="rf-content">
+            <SuspensionNotice userId={user.id} />
+
             <div className="rf-panel" ref={content} tabIndex={-1}>
               <ErrorBoundary
                 // The browsing pages share one key, so Back finds them as they were.
