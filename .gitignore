@@ -23,3 +23,12 @@ env.local
 *.njsproj
 *.sln
 *.sw?
+
+# Environment files (keep the example)
+.env
+.env.*
+!.env.example
+
+# Local backup copies
+*.backup
+*.backup*.tsx
