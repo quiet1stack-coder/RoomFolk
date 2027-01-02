@@ -135,6 +135,15 @@
   overflow-wrap: anywhere;
 }
 
+.rf-report-quote {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-left: 4px solid #cbd5e1;
+  background: #f8fafc;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .rf-legal-footer {
   display: flex;
   flex-wrap: wrap;

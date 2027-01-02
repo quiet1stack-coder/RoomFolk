@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 
 import { supabase } from "./lib/supabase";
+import SafetyActions from "./safety/SafetyActions";
 
 type RoomComment = {
   id: string;
@@ -316,6 +317,15 @@ function CommentPanel({
                   {deletingId === comment.id ? "Deleting..." : "Delete"}
                 </button>
               )}
+
+              <SafetyActions
+                ownerId={comment.author_id}
+                ownerName={names[comment.author_id]}
+                commentId={comment.id}
+                onBlocked={() =>
+                  void loadComments(Math.max(pageSize, comments.length))
+                }
+              />
             </li>
           );
         })}

@@ -1,5 +1,4 @@
-// The ids must match the room_reports_reason rule in
-// database/launch-safety/1-reports-blocks-review.sql.
+// The ids must match the reason rules in database/launch-safety, scripts 1 and 4.
 export const reportReasons: Record<string, string> = {
   inappropriate: "Inappropriate or offensive content",
   not_their_photo: "Uses someone else's photo",

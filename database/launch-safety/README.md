@@ -7,6 +7,7 @@ Tested on a local copy of the RoomFolk database. Run each script in the Supabase
 | 1 | `1-reports-blocks-review.sql` | Report a room, block a user, admin review queue. Needs the `security-audit` scripts first. | `1-undo.sql` (deletes all reports and blocks) |
 | 2 | `2-add-admin.sql` | Makes one account an admin. Put the username in first. | The last line of the file |
 | 3 | `3-account-deletion.sql` | Lets a deleted account take its furniture tags with it. | `3-undo.sql` |
+| 4 | `4-comment-reports.sql` | Report a comment, and review those reports. Needs `database/social/7.2-saves-follows-comments.sql` first. | `4-undo.sql` (deletes all comment reports) |
 
 If `database/social/7.2-blocks-join.sql` was run, run its undo before `1-undo.sql`.
 
