@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { supabase } from "../lib/supabase";
+import AdminCommentReports from "./AdminCommentReports";
 import { reportReasons } from "./reportReasons";
 import "./safety.css";
 
@@ -144,11 +145,15 @@ export default function AdminReviewQueue() {
         </p>
       )}
 
+      <h2 style={{ marginTop: "24px", textAlign: "left" }}>Rooms</h2>
+
       {!reports && !error && <p>Loading reports...</p>}
 
       {reports?.length === 0 && (
-        <p style={{ marginTop: "20px" }}>
-          {showResolved ? "No resolved reports yet." : "No open reports."}
+        <p style={{ textAlign: "left" }}>
+          {showResolved
+            ? "No resolved room reports yet."
+            : "No open room reports."}
         </p>
       )}
 
@@ -237,6 +242,11 @@ export default function AdminReviewQueue() {
           </div>
         </article>
       ))}
+
+      <AdminCommentReports
+        key={String(showResolved)}
+        showResolved={showResolved}
+      />
     </section>
   );
 }

@@ -47,7 +47,7 @@ export const legalPages: LegalPage[] = [
       {
         heading: "5. Reports, blocks and removals",
         text: [
-          "You can report a room or block its creator. We review reports and may hide content or close accounts that break these terms. If you think we made a mistake, write to " +
+          "You can report a room or comment, or block the person who posted it. We review reports and may hide content or close accounts that break these terms. If you think we made a mistake, write to " +
             contact +
             ".",
         ],
@@ -144,7 +144,7 @@ export const legalPages: LegalPage[] = [
         heading: "8. Keeping and deleting data",
         text: [
           "We keep your information while you have an account. You can delete your account in My Profile. This deletes your profile, rooms, photos, tags, comments, saved rooms, follows and blocks from the live service. Backup copies expire within [BACKUP PERIOD].",
-          "Reports are kept after an account is deleted so we can deal with abuse. The link to the deleted account is removed, but the reported room's title and the report's text stay for [REPORT RETENTION PERIOD].",
+          "Reports are kept after an account is deleted so we can deal with abuse. The link to the deleted account is removed, but the reported room's title or comment and the report's text stay for [REPORT RETENTION PERIOD].",
         ],
       },
       {
