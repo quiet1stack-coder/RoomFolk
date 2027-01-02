@@ -4,6 +4,7 @@ import { explain } from "../lib/errors";
 import { supabase } from "../lib/supabase";
 import LoadError from "../LoadError";
 import { reportReasons } from "./reportReasons";
+import SuspendButton from "./SuspendButton";
 import "./safety.css";
 
 type CommentReport = {
@@ -23,8 +24,10 @@ type CommentReport = {
 
 export default function AdminCommentReports({
   showResolved,
+  onSuspended,
 }: {
   showResolved: boolean;
+  onSuspended: () => void;
 }) {
   const [refreshKey, setRefreshKey] = useState(0);
   const [reports, setReports] = useState<CommentReport[] | null>(null);
@@ -208,6 +211,12 @@ export default function AdminCommentReports({
                   Dismiss report
                 </button>
               )}
+
+              <SuspendButton
+                reportId={report.id}
+                username={report.reported_username}
+                onSuspended={onSuspended}
+              />
             </div>
           </div>
         </article>
